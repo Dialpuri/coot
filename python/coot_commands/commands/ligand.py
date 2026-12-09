@@ -14,13 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Commands for fitting ligands into density.
-
-The workflow mirrors Coot's Ligand > Find Ligands dialog: fetch the
-ligand's dictionary as a molecule with ``get_monomer``, register the
-protein, map and ligand for the search, then run ``execute_ligand_search``
-which returns the molecule numbers of the fitted solutions.
-"""
+"""Commands for fitting ligands into density."""
 
 from __future__ import annotations
 
@@ -42,11 +36,8 @@ def _fit_ligand(comp_id: str, imol_protein: int, imol_map: int,
                 here: bool) -> str:
     """Fit the ligand ``comp_id`` into ``imol_map`` and report the result.
 
-    ``here`` restricts the search to the current view centre (Ligand >
-    Find Ligands "Here"); otherwise the whole map is clustered and the top
-    sites searched.  We fetch the ligand's dictionary as a molecule via
-    ``get_monomer`` (which pulls the standard restraints for known codes),
-    clear any ligands left over from a previous search, then run it.
+    ``here`` restricts the search to the current view centre; otherwise the
+    whole map is clustered and the top sites searched.
     """
     if coot is None:
         return f"Fitted ligand {comp_id}"
@@ -66,8 +57,7 @@ def _fit_ligand(comp_id: str, imol_protein: int, imol_map: int,
     solutions = coot.execute_ligand_search_py()
     solutions = list(solutions) if isinstance(solutions, (list, tuple)) else []
 
-    # The input ligand molecule was only needed as a search template; hide
-    # it so it does not clutter the view alongside the fitted copies.
+    # The input ligand molecule was only needed as a search template.
     coot.set_mol_displayed(imol_ligand, 0)
 
     where = "at the view centre" if here else f"across map {imol_map}"

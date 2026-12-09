@@ -63,13 +63,10 @@ def coloured_carbons(model: Optional[str] = None, model2: Optional[str] = None) 
 
 
 # A ribbon/surface representation is added to a model as one or more extra
-# "meshes" (the colour-by-chain ribbon adds one mesh per chain).  Coot's
-# add_molecular_representation() returns 0 regardless of what it added, and its
-# remove_molecular_representation() does not touch these meshes, so we cannot
-# hide by a "representation index".  Instead we record the *mesh indices* that
-# each show appended and toggle their draw state with set_draw_mesh(), which is
-# the call that actually shows/hides a mesh.  Keyed by (imol, style) -> mesh
-# indices.
+# "meshes".  Coot's add_molecular_representation() returns 0 regardless of
+# what it added, and its remove_molecular_representation() does not touch
+# these meshes, so we record the *mesh indices* that each show appended and
+# toggle their draw state with set_draw_mesh().  Keyed by (imol, style).
 _REPS: dict[tuple[int, str], list[int]] = {}
 
 # secondary_structure_usage: 2 == CALC_SECONDARY_STRUCTURE, so ribbons get
@@ -90,11 +87,7 @@ def _mesh_count(imol: int) -> int:
 
 
 def _show_rep(imol: int, style: str, colour_scheme: str, label: str) -> str:
-    """Show a ribbon/surface representation, tracking the meshes it adds.
-
-    If we have shown this representation before, re-enable those meshes
-    rather than building a duplicate set.
-    """
+    """Show a ribbon/surface representation, tracking the meshes it adds."""
     if coot is None:
         return f"Showing {label} for model {imol}"
     tracked = _REPS.get((imol, style))
@@ -113,11 +106,7 @@ def _show_rep(imol: int, style: str, colour_scheme: str, label: str) -> str:
 
 
 def _hide_rep(imol: int, style: str, label: str) -> str:
-    """Hide a previously shown ribbon/surface representation, if any.
-
-    The mesh indices stay tracked so a later "show" re-enables the same
-    meshes instead of rebuilding them.
-    """
+    """Hide a previously shown ribbon/surface representation, if any."""
     idxs = _REPS.get((imol, style))
     if not idxs:
         return f"No {label} to hide for model {imol}"

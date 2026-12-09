@@ -43,9 +43,7 @@ def _all_molecules() -> List[int]:
 def _close_one(imol: int, kind: Optional[str]) -> str:
     """Close one molecule, checking it is of the expected *kind* if given.
 
-    *kind* is "map", "model" or None (either).  We check before closing so
-    "delete map 0" on a model reports the mismatch rather than silently
-    closing the wrong thing.
+    *kind* is "map", "model" or None (either).
     """
     if coot is None:
         return f"Deleted {kind or 'molecule'} {imol}"
@@ -101,8 +99,6 @@ def delete_all_confirm(**_: Optional[str]) -> str:
     if not molecules:
         return "Nothing to delete"
     if coot is not None:
-        # Close from the highest number down: closing renumbers nothing here,
-        # but iterating a stable snapshot keeps it robust either way.
         for imol in sorted(molecules, reverse=True):
             coot.close_molecule(imol)
     return f"Deleted all {len(molecules)} molecules"

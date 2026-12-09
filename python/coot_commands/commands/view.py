@@ -14,11 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Commands controlling the view: background, projection, motion, zoom.
-
-These mirror the Draw > View menu.  Several are toggles (spin, rock,
-fullscreen) - issuing the command again turns the effect off.
-"""
+"""Commands controlling the view: background, projection, motion, zoom."""
 
 from __future__ import annotations
 
@@ -110,27 +106,20 @@ def set_zoom(factor: str) -> str:
     return f"Set zoom to {f:g}"
 
 
-# ---------------------------------------------------------------------------
-#   Zooming to fit a selection
-# ---------------------------------------------------------------------------
-#
-# "zoom to 30" above sets the number; these set the *view*, working out the
-# number from how big the thing is (coot_commands.focus). They are ordered
-# residue, chain, molecule so the most specific pattern is tried first.
-
-
+# Ordered residue, chain, molecule so the most specific pattern is tried
+# first.
 @command(r"(?:zoom|view|frame) (?:to |on )?(?:fit )?"
          r"(?:residue |res )?" + RES_SPEC +
          r"(?: (?:of |in )?model (?P<model>\S+))?",
          examples=["zoom to A/45", "zoom to residue A 45", "zoom on A/45"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL},
+         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
          notes="Centres on the residue and picks a zoom that fits it with "
                "enough of its surroundings to judge it. " + ACTIVE_MODEL_NOTE)
-def zoom_to_residue(chain: str, resno: str, model: Optional[str] = None) -> str:
+def zoom_to_residue(res: str, model: Optional[str] = None) -> str:
     """Zoom to fit one residue."""
     from coot_commands import focus
-    imol, chain_id, res, ins = resolve_residue(chain, resno, model)
+    imol, chain_id, res, ins = resolve_residue(res, model)
     zoom = focus.show_residue(imol, chain_id, res, ins)
     if zoom is None:
         return f"Could not zoom to {chain_id}/{res} of model {imol}"

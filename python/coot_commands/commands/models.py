@@ -14,12 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Whole-model operations: merging and superposing models.
-
-These act on entire molecules at once (unlike the per-residue edits in
-:mod:`coot_commands.commands.model_edit`), so they always name their models
-explicitly rather than defaulting to the active one.
-"""
+"""Whole-model operations: merging and superposing models."""
 
 from __future__ import annotations
 

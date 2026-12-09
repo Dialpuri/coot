@@ -46,7 +46,7 @@ from coot_commands.commands import settings as settings_mod
 from coot_commands.commands import validation as validation_mod
 from coot_commands.commands import view as view_mod
 from coot_commands.completion import complete
-from coot_commands.registry import unmatched_examples
+from coot_commands.registry import all_commands, unmatched_examples
 import coot_command_interface as cli
 
 
@@ -594,6 +594,96 @@ def test_backrub_without_spec_uses_active_residue():
         out = cli.run_command("backrub rotamer")
         assert fake.search["backrub"] == (0, "A", 10, "")
         assert "Backrub-fitted A/10" in out
+
+
+def test_parse_res_accepts_every_residue_form():
+    R = types.ResidueRef
+    assert types.parse_res("A 89") == R(None, "A", 89, None)
+    assert types.parse_res("A/89") == R(None, "A", 89, None)
+    assert types.parse_res("A89") == R(None, "A", 89, None)
+    assert types.parse_res("a89") == R(None, "A", 89, None)
+    assert types.parse_res("A-5") == R(None, "A", -5, None)
+    assert types.parse_res("1 89") == R(None, "1", 89, None)
+    assert types.parse_res("A/89/CA") == R(None, "A", 89, "CA")
+    assert types.parse_res("//A/89") == R(None, "A", 89, None)
+    assert types.parse_res("/2/A/89") == R(2, "A", 89, None)
+    assert types.parse_res("/2/A/89/CB") == R(2, "A", 89, "CB")
+    assert types.parse_res("//AA/89/C1'") == R(None, "AA", 89, "C1'")
+    # A CID keeps the chain id's case; chain ids are case-sensitive.
+    assert types.parse_res("//a/89") == R(None, "a", 89, None)
+
+
+def test_parse_res_rejects_junk():
+    for junk in ("A", "89", "/A/89", "///89", "A 89 CA"):
+        try:
+            types.parse_res(junk)
+        except types.CommandError:
+            continue
+        raise AssertionError(f"parse_res accepted {junk!r}")
+
+
+def test_residue_command_takes_every_residue_form():
+    fake = _FakeCootFull()
+    with _use_coot(fake, model_edit_mod):
+        for text in ("A 89", "A/89", "A89", "//A/89", "A/89/CA"):
+            cli.run_command(f"add OXT to {text}")
+            assert fake.search["oxt"] == (0, "A", 89, ""), text
+        out = cli.run_command("add OXT to /2/B/7")
+        assert fake.search["oxt"] == (2, "B", 7, "")
+        assert "Added OXT to B/7 of model 2" in out
+
+
+def test_cid_and_model_must_agree():
+    fake = _FakeCootFull()
+    with _use_coot(fake, model_edit_mod):
+        cli.run_command("add OXT to /2/A/89 model 2")
+        assert fake.search["oxt"] == (2, "A", 89, "")
+        out = cli.run_command("add OXT to /2/A/89 model 1")
+        assert "Error" in out and "model 2" in out
+
+
+class _FakeGoTo:
+    def __init__(self):
+        self.calls = []
+
+    def set_go_to_atom_molecule(self, imol):
+        self.calls.append(("molecule", imol))
+
+    def set_go_to_atom_from_res_spec_py(self, spec):
+        self.calls.append(("residue", tuple(spec)))
+        return 1
+
+    def set_go_to_atom_chain_residue_atom_name(self, chain_id, resno, atom):
+        self.calls.append(("atom", chain_id, resno, atom))
+        return 0 if atom == "XX" else 1
+
+
+def test_go_to_residue_and_atom():
+    from coot_commands.commands import navigation as navigation_mod
+    fake = _FakeGoTo()
+    with _use_coot(fake, navigation_mod):
+        out = cli.run_command("go to /1/A/45")
+        assert fake.calls == [("molecule", 1), ("residue", ("A", 45, ""))]
+        assert "Centred on A/45 of model 1" in out
+        fake.calls.clear()
+        out = cli.run_command("go to model 1 //B/12/CB")
+        assert fake.calls == [("molecule", 1), ("atom", "B", 12, "CB")]
+        assert "Centred on B/12/CB of model 1" in out
+        out = cli.run_command("go to model 1 A/45/XX")
+        assert "No atom A/45/XX in model 1" in out
+
+
+def test_refine_range_from_a_cid():
+    m = [c for c in all_commands() if c.name == "refine_range"][0]
+    assert m.regex.match("refine //A/45-50").groupdict() == \
+        {"model": None, "res": "//A/45", "res2": "50"}
+
+
+def test_completion_does_not_offer_example_residues_as_keywords():
+    options = complete("refine ")[1]
+    assert "active" in options
+    assert not [o for o in options if "/" in o or o[0].isupper()], options
+    assert complete("add OXT to ") == ("", [])
 
 
 def test_superpose_copies_by_default():

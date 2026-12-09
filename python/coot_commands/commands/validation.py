@@ -14,13 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Validation commands that summarise model outliers as text.
-
-Rather than opening Coot's (C++/GTK) validation graphs - which are not
-scriptable from the embedded interpreter - these commands call the
-low-level ``coot.*`` scoring functions directly (the same ones the
-quick-test validation uses) and report a short text summary.
-"""
+"""Validation commands that summarise model outliers as text."""
 
 from __future__ import annotations
 
@@ -40,12 +34,11 @@ except ImportError:
 CATEGORY = "Validation"
 
 # Coordinates of the blobs found by the most recent "find blobs" command,
-# largest first, so a follow-up "go to blob N" can recentre on one.  Each
-# entry is an (x, y, z) tuple; index 0 is blob 1.
+# largest first; index 0 is blob 1.
 _last_blobs: list[tuple[float, float, float]] = []
 
 # The clashes found by the most recent "check clashes", largest first, as
-# (model, atom-1 spec, atom-2 spec) - so "go to clash N" can frame the pair.
+# (model, atom-1 spec, atom-2 spec).
 _last_clashes: list = []
 
 
@@ -53,9 +46,7 @@ def _rama_improbables(imol: int) -> list:
     """Residues with Ramachandran probability below 0.02.
 
     Each entry of ``all_molecule_ramachandran_score_py(imol)[5]`` is
-    ``[[phi, psi], residue_spec, score, [prev, this, next names]]``, so the
-    residue is item 1 (a spec, not a name - see :func:`_rama_spec`) and the
-    score is item 2.
+    ``[[phi, psi], residue_spec, score, [prev, this, next names]]``.
     """
     try:
         rs = coot.all_molecule_ramachandran_score_py(imol)
@@ -78,13 +69,7 @@ def _rama_spec(item) -> str:
 
 
 def _atom_overlaps(imol: int) -> list:
-    """Atom overlaps with a clash volume above 2.0 A^3.
-
-    ``scoring.atom_overlaps`` handles the binding's two-argument signature -
-    the maximum pair count has to be passed, and ``-1`` means "all of them" -
-    which this used to get wrong, silently reporting every model as
-    clash-free.
-    """
+    """Atom overlaps with a clash volume above 2.0 A^3."""
     from coot_commands.scoring import atom_overlaps
     return [o for o in atom_overlaps(imol)
             if o.get("overlap-volume", 0) > 2.0]
@@ -95,24 +80,12 @@ def _as_list(value) -> list:
     return list(value) if isinstance(value, (list, tuple)) else []
 
 
-# ---------------------------------------------------------------------------
-#   Naming the offenders
-# ---------------------------------------------------------------------------
-#
-# Coot's validation bindings return specs; these turn the worst few of each
-# kind into the "A/45 CB - A/88 OD1 (7.5 A^3)" phrasing the summaries use, so
-# a result says where to go and not merely how many there are.  Each takes the
-# raw binding result and the number to name.
-
-
 def _remember_clashes(imol: int, overlaps: list) -> None:
     """Record *overlaps* largest-first so 'go to clash N' can frame one.
 
     Every command that computes atom overlaps calls this, not just
-    ``check_clashes``: the overlap calculation covers the whole molecule and
-    is the most expensive thing in this module, so a command that has already
-    paid for it must not throw the result away and leave the next 'go to
-    clash' with nothing to go to.
+    ``check_clashes``: the overlap calculation is the most expensive thing in
+    this module.
     """
     global _last_clashes
     _last_clashes = [(imol, o.get("atom-1-spec"), o.get("atom-2-spec"))
@@ -121,8 +94,6 @@ def _remember_clashes(imol: int, overlaps: list) -> None:
                                      reverse=True)]
 
 
-# The sentence appended to any summary that found clashes, so the reader knows
-# the list is already populated and does not re-run the search to navigate it.
 _GO_TO_CLASH_HINT = "Use 'go to clash 1' to look at the worst one"
 
 
@@ -194,9 +165,6 @@ def validate_anomalies(model: Optional[str] = None,
     if total == 0:
         return f"No outliers found in model {imol}"
 
-    # Every category names where its worst offenders are. A bare count tells
-    # you a problem exists but not which residue to go to, which is the one
-    # thing the reader (and the assistant) needs in order to act on it.
     parts = [f"Model {imol}: {total} outlier(s) - "
              f"{len(rama)} Ramachandran, {len(overlaps)} clash(es), "
              f"{len(c_beta)} C-beta, {len(chirals)} chiral."]
@@ -214,8 +182,6 @@ def validate_anomalies(model: Optional[str] = None,
     if overlaps:
         parts.append(_GO_TO_CLASH_HINT + ".")
     return " ".join(parts)
-
-
 
 
 @command(r"(?:validate|check|find|list) (?:unmodell?ed |unbuilt |missing )?blobs"
@@ -244,9 +210,6 @@ def validate_unmodelled_blobs(model: Optional[str] = None,
     if coot is None:
         return f"Validated model {imol}"
 
-    # Default to the difference map - the peaks that survive masking the model
-    # there are genuinely unmodelled density.  Fall back to the active map only
-    # if no difference map is loaded (and warn, since that is noisy).
     warning = ""
     if map is not None:
         imol_map = resolve_map(map)
@@ -264,8 +227,7 @@ def validate_unmodelled_blobs(model: Optional[str] = None,
         return (f"No unmodelled blobs found in model {imol} on map {imol_map} "
                 f"above {cut_off:g} sigma{warning}")
 
-    # find_blobs_py returns [[x, y, z], volume] pairs; report the largest and
-    # remember their positions so "go to blob N" can recentre on one.
+    # find_blobs_py returns [[x, y, z], volume] pairs.
     blobs.sort(key=lambda b: b[1], reverse=True)
     _last_blobs = [(b[0][0], b[0][1], b[0][2]) for b in blobs]
     worst = "; ".join(
@@ -297,18 +259,7 @@ def go_to_blob(n: str) -> str:
     return f"Centred on blob {index} at ({x:.1f}, {y:.1f}, {z:.1f})"
 
 
-# ---------------------------------------------------------------------------
-#   Per-category text validation
-# ---------------------------------------------------------------------------
-#
-# These report a single validation category each (the granular counterpart to
-# "validate anomalies", which bundles several).  They call the scriptable
-# ``coot.*_py`` scorers and summarise the result as text, so they work in the
-# terminal without opening a GTK graph.  A trailing "of model N" targets a
-# particular model; otherwise they act on the active one.
-
-# The optional "of/in/for model N" suffix, shared by every command here.  Two
-# spellings of the capture group let a pattern offer it on both sides of an
+# Two spellings of the capture group let a pattern offer it on both sides of an
 # alternation without clashing on the group name.
 _MODEL = r"(?: (?:of |in |for )?model (?P<model>\S+))?"
 _MODEL2 = r"(?: (?:of |in |for )?model (?P<model2>\S+))?"
@@ -348,7 +299,7 @@ def check_rotamers(model: Optional[str] = None) -> str:
         rots = _as_list(coot.rotamer_graphs_py(imol))
     except Exception:
         rots = []
-    # Each entry is [chain, resno, ins_code, probability, name]; sort worst first.
+    # Each entry is [chain, resno, ins_code, probability, name].
     scored = [r for r in rots if isinstance(r, (list, tuple)) and len(r) >= 5]
     if not scored:
         return f"No rotamers scored for model {imol}"
@@ -502,14 +453,6 @@ def check_waters(model: Optional[str] = None,
     return (f"Model {imol}: {len(waters)} highly-coordinated water(s) "
             f"(possible ions)")
 
-
-# ---------------------------------------------------------------------------
-#   GUI validation tools
-# ---------------------------------------------------------------------------
-#
-# These open Coot's interactive validation windows rather than returning text.
-# The overlay (dynamic_validation_internal) is the modern all-in-one panel;
-# the others open a single classic tool.
 
 @command(r"(?:open|show|display) validation(?: overlay| panel| graphs?)?"
          + _MODEL + r"|validation(?: overlay| panel| graphs?)" + _MODEL2,

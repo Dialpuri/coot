@@ -16,35 +16,8 @@
 
 """What to do next: short procedures the assistant can follow.
 
-:mod:`coot_commands.tools` tells the model what each command *does*.  This
-module tells it what to *do* - the handful of moves an experienced person
-makes when they see a rotamer outlier, a clash, or a green blob in the
-difference map.  That knowledge is not in any command's help text, because
-it is not about one command; it is about which command to reach for, in
-what order, and how to tell whether it worked.
-
-Why not put it in the system prompt?  Because a 7-8B model follows a short
-prompt far better than a long one, and only one or two of these procedures
-matter to any given request.  So they are retrieved the same way commands
-are (:mod:`coot_commands.retrieval` - the same embedding endpoint, the same
-:class:`~coot_commands.retrieval.ToolRetriever`), and only the relevant ones
-are injected, as a system message, for that request.
-
-Each playbook also declares the *tools* its steps mention.  This matters:
-tool retrieval narrows ~90 commands to a couple of dozen, and a procedure
-that says "now call backrub_residue" is worse than useless if
-``backrub_residue`` was not among them.  :func:`tools_for` gives the agent
-the names to pin, so a selected playbook always arrives with the commands
-it asks for.
-
-Writing a playbook
-------------------
-Keep the steps imperative, numbered, and short, and name real commands.
-Always include a measurement step - a procedure the model cannot check the
-result of is one it will report as successful whatever happened.  State the
-give-up condition too: "if that does not clear it, say so" is a step, and
-leaving it out is how you get a model that mutates a residue three times
-rather than admit the density is ambiguous.
+Only the relevant ones are retrieved and injected, as a system message, for
+each request.
 """
 
 from __future__ import annotations
@@ -58,11 +31,9 @@ from coot_commands.retrieval import ToolRetriever, default_prefixes, ollama_embe
 class Playbook:
     """One situation and the procedure for it.
 
-    *situation* is the one-line "when this applies"; *triggers* is the
-    vocabulary a user or a validation result might use for it (it exists
-    purely to give the embedding something to match on); *steps* is the
-    procedure; *tools* are the command names the steps mention, which the
-    agent pins into the exposed tool set.
+    *triggers* exists purely to give the embedding something to match on;
+    *tools* are the command names the steps mention, which the agent pins
+    into the exposed tool set.
     """
 
     def __init__(self, name: str, situation: str, triggers: str, steps: str,
@@ -358,8 +329,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
 
 
 # The heading that marks an injected playbook message, so the agent can find
-# and replace the previous request's guidance instead of stacking a fresh copy
-# on the conversation every turn.
+# and replace the previous request's guidance.
 PLAYBOOK_HEADER = (
     "Relevant procedures for this request. Follow the one that fits; if none "
     "does, ignore them. Prefer their steps to improvising, and always measure "
@@ -380,11 +350,7 @@ def playbook_documents() -> Dict[str, str]:
 
 
 def tools_for(names: Iterable[str]) -> List[str]:
-    """The command names the given playbooks refer to, de-duplicated in order.
-
-    The agent pins these into the exposed tool set so a procedure never names
-    a command the model has not been given.
-    """
+    """The command names the given playbooks refer to, de-duplicated in order."""
     by_name = _by_name()
     out: List[str] = []
     for name in names:
@@ -407,16 +373,10 @@ def render(names: Iterable[str]) -> str:
 
 
 # How similar a playbook has to be to the request before it is worth sending.
-#
 # Calibrated against embeddinggemma, where a request that really is about one
-# of these situations scores 0.58-0.73 against it, a bare "what should I do
-# next?" scores ~0.35 (short queries score low even when they are exactly on
-# topic), and requests about something else entirely - "colour the map blue",
-# "fetch 4hhb", "go to residue A 45" - land at 0.14-0.31.  0.32 sits in that
-# gap.  A different embedding model will put the gap somewhere else; override
-# with COOT_PLAYBOOK_MIN_SCORE, and note that setting it too high is the safe
-# direction (no guidance, which is where this started) while setting it too
-# low sends procedures to requests that have no problem to solve.
+# of these situations scores 0.58-0.73 and requests about something else land
+# at 0.14-0.31.  A different embedding model will put the gap somewhere else;
+# override with COOT_PLAYBOOK_MIN_SCORE.
 MIN_RELEVANCE = 0.32
 
 
@@ -431,10 +391,7 @@ def min_relevance() -> float:
         return MIN_RELEVANCE
 
 
-# Process-wide retriever over the playbooks, built lazily so importing this
-# module never touches the network.  Separate from the command retriever
-# because the two corpora are ranked independently - a request selects its own
-# top few commands and its own top few procedures.
+# Built lazily so importing this module never touches the network.
 _default_retriever: Optional[ToolRetriever] = None
 
 
@@ -451,13 +408,7 @@ def default_retriever() -> ToolRetriever:
 
 def select_playbooks(query: str, k: int = 2,
                      retriever: Optional[ToolRetriever] = None) -> List[str]:
-    """The playbooks relevant to *query*: up to *k*, best first, possibly none.
-
-    Unlike tool retrieval, which must always hand the model something to call,
-    this returns nothing when nothing is relevant.  Ranking alone would attach
-    guidance to every request - "go to residue A 45" would arrive with advice
-    about missing atoms - so anything below :data:`MIN_RELEVANCE` is dropped.
-    """
+    """The playbooks relevant to *query*: up to *k*, best first, possibly none."""
     if k <= 0:
         return []
     scored = (retriever or default_retriever()).select_scored(query, k)

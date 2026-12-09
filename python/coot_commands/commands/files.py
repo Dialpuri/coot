@@ -14,15 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Load files from disk by path.
-
-Reads a coordinate file (PDB/mmCIF), a map (CCP4/MRC), reflection data
-(MTZ) or a restraints dictionary straight from a file path, dispatching on
-the file extension - the same readers used by the File > Open menu.  A path
-containing a shell wildcard (``*``, ``?`` or ``[...]``) is expanded and every
-match is loaded.  For fetching structures from online databases by accession
-code, see :mod:`coot_commands.commands.fetch`.
-"""
+"""Load files from disk by path."""
 
 from __future__ import annotations
 
@@ -40,14 +32,9 @@ except ImportError:
 
 CATEGORY = "Files"
 
-# Extensions we recognise, grouped by the reader they map to.  The check is
-# on the lower-cased name, and a trailing ".gz" is stripped first, so
-# "model.pdb.gz" is treated as ".pdb".
 _COORD_EXTS = (".pdb", ".ent", ".cif", ".mmcif", ".pdbx")
 _MAP_EXTS = (".map", ".ccp4", ".mrc")
 _MTZ_EXTS = (".mtz",)
-
-# Characters that make a path a shell glob rather than a single file.
 _GLOB_CHARS = "*?["
 
 
@@ -58,12 +45,7 @@ def _clean_path(path: str) -> str:
 
 
 def _resolve_paths(raw: str) -> list[str]:
-    """Turn a raw path argument into a list of existing files.
-
-    A wildcard (``*``, ``?`` or ``[...]``) is expanded with :mod:`glob`, so
-    "load /data/*.pdb" loads every matching file; a plain path yields a
-    single-element list.  Raises :class:`CommandError` if nothing matches.
-    """
+    """Turn a raw path argument into a list of existing files."""
     path = _clean_path(raw)
     if any(c in path for c in _GLOB_CHARS):
         matches = sorted(m for m in glob.glob(path) if os.path.isfile(m))
@@ -91,9 +73,7 @@ def _name(imol: int) -> str:
 def _load_one(path: str) -> str:
     """Read a single coordinate/map/MTZ file, returning a report line.
 
-    Raises :class:`CommandError` if the extension is unknown or the reader
-    reports failure.  Assumes ``coot`` is available (callers handle the
-    headless case).
+    Assumes ``coot`` is available (callers handle the headless case).
     """
     ext = _extension(path)
     base = os.path.basename(path)
@@ -144,8 +124,7 @@ def load_dictionary(path: str) -> str:
     return f"Loaded dictionary {names}"
 
 
-# Only fire when the argument looks like a path - the first token contains a
-# '/', '~', '.' or a wildcard, or ends in a known extension. This keeps the
+# Only fire when the argument looks like a path. This keeps the
 # verbs "open" and "read" from shadowing word commands like "open sequence" /
 # "open validation", and lets "load tutorial" fall through to its own handler.
 @command(r"(?:load|open|read) "

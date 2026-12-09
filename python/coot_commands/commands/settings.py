@@ -16,15 +16,8 @@
 
 """Adjust and read back Coot settings.
 
-Each setting here comes as a pair: a ``set ...`` command that changes it
-and a matching ``get ...`` (also spelled "show ..." or "what is ...")
-that reports the current value.  The word *set* is reserved for these
-settings commands, so an action like refining or deleting never starts
-with it.
-
-Setting values are read straight from the Coot API's own getters, so a
-``get`` always reflects the live state - including changes made through
-the GUI rather than these commands.
+The word *set* is reserved for these settings commands, so an action like
+refining or deleting never starts with it.
 """
 
 from __future__ import annotations
@@ -44,23 +37,12 @@ except ImportError:
 
 CATEGORY = "Settings"
 
-# Shared regex fragments.  ``_GET`` is the optional prefix that turns a
-# setting's noun into a query: "bond thickness", "get bond thickness",
-# "show the bond thickness", "what's the bond thickness" all match the same
-# handler.  ``_TO`` is the connector between a setting and its new value,
-# accepting "set X to N", "set X = N" and a bare "set X N" alike (mirroring
-# the zoom command in view.py).
 _GET = r"(?:(?:get|show|what(?:'s| is))(?: the)? )?"
 _TO = r"(?: (?:to|=))? "
 
 
 def _read(getter: str) -> Optional[Any]:
-    """Return the current value from a Coot getter, or ``None`` if unavailable.
-
-    Looks the getter up by name so a build that lacks it (or a test run with
-    no Coot module) degrades to a clear "unavailable" message rather than an
-    AttributeError.
-    """
+    """Return the current value from a Coot getter, or ``None`` if unavailable."""
     if coot is None:
         return None
     fn = getattr(coot, getter, None)
@@ -68,14 +50,9 @@ def _read(getter: str) -> Optional[Any]:
 
 
 def _draw() -> None:
-    """Redraw the graphics if the API is present (a no-op otherwise)."""
     if coot is not None:
         coot.graphics_draw()
 
-
-# ---------------------------------------------------------------------------
-#   Bond thickness
-# ---------------------------------------------------------------------------
 
 @command(r"set bond thickness" + _TO + r"(?P<value>\d+)",
          examples=["set bond thickness to 4", "set bond thickness 3"],
@@ -102,10 +79,6 @@ def get_bond_thickness(**_: Optional[str]) -> str:
     return f"Bond thickness is {value}"
 
 
-# ---------------------------------------------------------------------------
-#   Font size
-# ---------------------------------------------------------------------------
-
 @command(r"set font size" + _TO + r"(?P<value>\d+)",
          examples=["set font size to 2", "set font size 3"],
          category=CATEGORY,
@@ -129,10 +102,6 @@ def get_font_size(**_: Optional[str]) -> str:
         return "Font size is unavailable (no Coot API)"
     return f"Font size is {value}"
 
-
-# ---------------------------------------------------------------------------
-#   Map display radius
-# ---------------------------------------------------------------------------
 
 @command(r"set map radius" + _TO + r"(?P<value>[\d.]+)",
          examples=["set map radius to 20", "set map radius 15"],
@@ -158,10 +127,6 @@ def get_map_radius(**_: Optional[str]) -> str:
         return "Map radius is unavailable (no Coot API)"
     return f"Map radius is {value:g} A"
 
-
-# ---------------------------------------------------------------------------
-#   Map sampling rate
-# ---------------------------------------------------------------------------
 
 @command(r"set map sampling(?: rate)?" + _TO + r"(?P<value>[\d.]+)",
          examples=["set map sampling rate to 1.8", "set map sampling 2"],
@@ -191,10 +156,6 @@ def get_map_sampling_rate(**_: Optional[str]) -> str:
         return "Map sampling rate is unavailable (no Coot API)"
     return f"Map sampling rate is {value:g}"
 
-
-# ---------------------------------------------------------------------------
-#   Contour step (iso-level increment)
-# ---------------------------------------------------------------------------
 
 @command(r"set contour step" + _TO + r"(?P<value>[\d.]+)",
          examples=["set contour step to 0.1", "set contour step 0.05"],
@@ -248,10 +209,6 @@ def get_diff_contour_step(**_: Optional[str]) -> str:
     return f"Difference map contour step is {value:g}"
 
 
-# ---------------------------------------------------------------------------
-#   Per-map contour level
-# ---------------------------------------------------------------------------
-
 _MAP_OF = r"(?:(?: of| for)? map (?P<map>\S+))?"
 
 
@@ -295,19 +252,6 @@ def get_contour_level(map: Optional[str] = None) -> str:
     return f"Contour level of map {imol} is {absolute:g} ({sigma:g} sigma)"
 
 
-# ---------------------------------------------------------------------------
-#   Updating (sfcalc) maps
-# ---------------------------------------------------------------------------
-#
-# Coot's "updating maps" feature recomputes 2Fo-Fc and Fo-Fc maps from the
-# reflection data as the model is edited, so density follows the atoms as you
-# build.  Turning it on needs three molecules: the model, a map that carries
-# the reflection data (the 2Fo-Fc map read from the MTZ - i.e. the refinement
-# map), and an Fo-Fc difference map to write updates into.  We take the model
-# from the active model, the data map from the refinement map, and the first
-# loaded difference map, so a plain "set updating maps on" works for the usual
-# one-model/one-dataset session; explain what is missing otherwise.
-
 _UPDATING_NOTE = (
     "Coot's auto-updating maps recompute the 2Fo-Fc and difference maps from "
     "the reflection data as you edit the model, so density follows the atoms. "
@@ -319,10 +263,8 @@ _UPDATING_NOTE = (
 def start_updating_maps() -> str:
     """Wire up auto-updating maps for the active model, or raise.
 
-    Public because 'load tutorial' turns updating maps on for you once it has
-    the data loaded (see :mod:`coot_commands.commands.session`); it raises
-    :class:`CommandError` when the molecules it needs are not there, which
-    that caller reports rather than treats as a failure to load.
+    Public because 'load tutorial' turns updating maps on; it raises
+    :class:`CommandError` when the molecules it needs are not there.
     """
     imol_model = resolve_model()
     imol_data = active_map()
@@ -342,7 +284,6 @@ def start_updating_maps() -> str:
 
 
 def _stop_updating_maps() -> str:
-    """Stop watching the active model for updating maps."""
     imol_model = resolve_model()
     if coot is not None and hasattr(coot, "stop_updating_molecule"):
         coot.stop_updating_molecule(imol_model)

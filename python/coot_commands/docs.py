@@ -14,20 +14,9 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Generate documentation from the registered commands.
-
-Because every command carries its own help text, examples, category and
-notes (see :func:`coot_commands.registry.command`), the reference
-documentation can be generated straight from the registry - so it never
-drifts from the code.  Run this module as a script to (re)write the
-Markdown reference::
+"""Generate documentation from the registered commands::
 
     python3 -m coot_commands.docs > doc/command-reference.md
-
-or from inside Coot::
-
-    import coot_commands.docs as d
-    print(d.to_markdown())
 """
 
 from __future__ import annotations
@@ -47,19 +36,11 @@ def commands_by_category() -> "OrderedDict[str, list[Command]]":
 
 
 def slug(category: str) -> str:
-    """The GitHub-style anchor for a ``## category`` heading.
-
-    Headings become anchors by lower-casing, dropping anything that is not
-    alphanumeric, a space or a hyphen, and turning spaces into hyphens - so
-    "Model editing" links as "#model-editing".
-    """
+    """The GitHub-style anchor for a ``## category`` heading."""
     kept = [c for c in category.lower() if c.isalnum() or c in " -"]
     return "".join(kept).strip().replace(" ", "-")
 
 
-# The prose that opens the reference.  It explains what the command
-# interface is for and the handful of conventions that hold across every
-# command, so each entry below needs only to describe itself.
 _INTRO = """\
 The commands below are typed into the **Command** tab of the Python/AI
 terminal. They exist so that the things you do most often while building a
@@ -140,8 +121,7 @@ if __name__ == "__main__":
     from coot_commands.registry import unmatched_examples
 
     # Warn (but still generate) if any advertised example can't be dispatched
-    # by its own command - such examples fail when typed and mislead tab
-    # completion. See registry.unmatched_examples.
+    # by its own command.
     for name, example in unmatched_examples():
         sys.stderr.write(
             f"warning: example {example!r} does not match command {name}\n")

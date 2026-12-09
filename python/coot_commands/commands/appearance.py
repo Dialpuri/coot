@@ -16,19 +16,7 @@
 
 """Shader and appearance controls: lighting, shadows, depth, materials.
 
-These commands change how the scene is *drawn* rather than what is in it -
-the knobs that turn a functional view into a publication figure: fancy
-lighting, screen-space ambient occlusion (SSAO), shadows, depth-of-field
-blur, fog, silhouette outlines, background colour and per-model material
-(specular/shininess).  They are ordinary ``@command`` handlers, so they
-work from the Command and Assistant tabs; they are also the tool surface
-the *figure agent* (:mod:`coot_commands.figure`) iterates over while it
-tunes a rendering to look beautiful.
-
-Each setter maps to a single Coot API call and redraws.  Where the API
-takes a raw float/int, we accept the same and validate it; ranges quoted in
-the ``notes`` are the useful ones a human (or the figure agent) should stay
-within, not hard limits.
+Ranges quoted in the ``notes`` are the useful ones, not hard limits.
 """
 
 from __future__ import annotations
@@ -47,8 +35,6 @@ except ImportError:
 
 CATEGORY = "Appearance"
 
-# "set X on" / "set X off" -> a 0/1 state.  Mirrors settings.py's _TO/_GET
-# fragments; kept local so appearance commands read on their own.
 _STATE = r"(?P<state>on|off|enabled?|disabled?|true|false|1|0)"
 
 
@@ -60,7 +46,6 @@ def _on(state: Optional[str]) -> int:
 
 
 def _draw() -> None:
-    """Redraw the graphics if the API is present (a no-op otherwise)."""
     if coot is not None:
         coot.graphics_draw()
 
@@ -69,7 +54,7 @@ def _call(name: str, *args) -> None:
     """Call a Coot API function by name if the build exposes it, then redraw.
 
     Looked up by name so a Coot that predates one of these setters degrades to
-    a no-op with a clear message rather than crashing the agent loop.
+    a no-op rather than crashing.
     """
     if coot is None:
         return
@@ -78,10 +63,6 @@ def _call(name: str, *args) -> None:
         fn(*args)
     _draw()
 
-
-# ---------------------------------------------------------------------------
-#   Fancy lighting (the master switch for the modern shader path)
-# ---------------------------------------------------------------------------
 
 @command(r"(?:set )?fancy lighting " + _STATE,
          examples=["set fancy lighting on", "fancy lighting off"],
@@ -98,10 +79,6 @@ def set_fancy_lighting(state: Optional[str] = None) -> str:
     return f"Fancy lighting {'on' if on else 'off'}"
 
 
-# ---------------------------------------------------------------------------
-#   Fog / depth cueing
-# ---------------------------------------------------------------------------
-
 @command(r"(?:set )?fog " + _STATE,
          examples=["set fog on", "fog off"],
          category=CATEGORY,
@@ -116,10 +93,6 @@ def set_fog(state: Optional[str] = None) -> str:
     return f"Fog {'on' if on else 'off'}"
 
 
-# ---------------------------------------------------------------------------
-#   Silhouette outline
-# ---------------------------------------------------------------------------
-
 @command(r"(?:set )?outlines? " + _STATE,
          examples=["set outline on", "outlines off"],
          category=CATEGORY,
@@ -132,10 +105,6 @@ def set_outline(state: Optional[str] = None) -> str:
     _call("set_use_outline", on)
     return f"Outline {'on' if on else 'off'}"
 
-
-# ---------------------------------------------------------------------------
-#   Ambient occlusion (SSAO)
-# ---------------------------------------------------------------------------
 
 @command(r"(?:set )?(?:ambient occlusion|ssao|ao) " + _STATE,
          examples=["set ambient occlusion on", "ssao off"],
@@ -211,10 +180,6 @@ def set_ambient_occlusion_blur(value: str) -> str:
     return f"Ambient occlusion blur {v}"
 
 
-# ---------------------------------------------------------------------------
-#   Shadows
-# ---------------------------------------------------------------------------
-
 @command(r"set shadow strength(?: to| =)? (?P<value>[\d.]+)",
          examples=["set shadow strength to 0.5"],
          category=CATEGORY,
@@ -250,10 +215,6 @@ def set_shadow_resolution(value: str) -> str:
     _call("set_shadow_resolution", v)
     return f"Shadow resolution {v}"
 
-
-# ---------------------------------------------------------------------------
-#   Depth of field (focus blur)
-# ---------------------------------------------------------------------------
 
 @command(r"(?:set )?(?:depth of field|depth blur|dof) " + _STATE,
          examples=["set depth of field on", "depth blur off"],
@@ -291,10 +252,6 @@ def set_depth_of_field_distance(value: str) -> str:
     return f"Depth of field distance {v:g}"
 
 
-# ---------------------------------------------------------------------------
-#   Post-processing (brightness / gamma)
-# ---------------------------------------------------------------------------
-
 @command(r"set brightness(?: to| =)? (?P<value>[\d.]+)",
          examples=["set brightness to 1.1"],
          category=CATEGORY,
@@ -319,10 +276,6 @@ def set_gamma(value: str) -> str:
     return f"Gamma {v:g}"
 
 
-# ---------------------------------------------------------------------------
-#   Bond smoothness (roundness of stick cylinders)
-# ---------------------------------------------------------------------------
-
 @command(r"set bond smoothness(?: to| =)? (?P<value>\d+)",
          examples=["set bond smoothness to 3"],
          category=CATEGORY,
@@ -335,10 +288,6 @@ def set_bond_smoothness(value: str) -> str:
     _call("set_bond_smoothness_factor", v)
     return f"Bond smoothness {v}"
 
-
-# ---------------------------------------------------------------------------
-#   Background colour
-# ---------------------------------------------------------------------------
 
 @command(r"set background(?: colou?r)?(?: to| =)? "
          r"(?:(?P<r>[\d.]+) (?P<g>[\d.]+) (?P<b>[\d.]+)|"
@@ -361,10 +310,6 @@ def set_background(colour: Optional[str] = None, r: Optional[str] = None,
     _call("set_background_colour", red, green, blue)
     return f"Background colour ({red:g}, {green:g}, {blue:g})"
 
-
-# ---------------------------------------------------------------------------
-#   Per-model material (specular highlight / shininess)
-# ---------------------------------------------------------------------------
 
 @command(r"set (?:model )?(?:specular|shininess|material)"
          r"(?: (?:for|of) model (?P<model>\S+))?"

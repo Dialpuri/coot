@@ -14,7 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Session state commands: undo (and, in future, redo)."""
+"""Session state commands: undo."""
 
 from __future__ import annotations
 

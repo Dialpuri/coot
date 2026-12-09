@@ -129,15 +129,15 @@ def display_only_active(**_: Optional[str]) -> str:
 @command(r"(?:show|display) (?:residue )?environment(?: " + RES_SPEC + r")?",
          examples=["show residue environment", "show environment A/89"],
          category=CATEGORY,
+         arg_types={"res": ArgType.RESIDUE},
          notes="Shows the environment distances (contacts and H-bonds) around "
                "a residue, centring on it. With no residue named, uses the "
                "active residue (the one at the centre of the screen).")
-def show_environment(chain: Optional[str] = None,
-                     resno: Optional[str] = None) -> str:
+def show_environment(res: Optional[str] = None) -> str:
     """Show the environment distances around a residue."""
     if coot is None:
         return "Showing the residue environment"
-    imol, chain_id, res, ins = resolve_residue(chain, resno)
+    imol, chain_id, res, ins = resolve_residue(res)
     coot.set_go_to_atom_molecule(imol)
     coot.set_go_to_atom_from_res_spec_py([chain_id, res, ins])
     coot.set_show_environment_distances(1)

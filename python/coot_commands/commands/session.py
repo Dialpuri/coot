@@ -14,11 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Session-level commands: list molecules, load the tutorial, view sequences.
-
-Whole-model operations (merge, superpose) live in
-:mod:`coot_commands.commands.models`.
-"""
+"""Session-level commands: list molecules, load the tutorial, view sequences."""
 
 from __future__ import annotations
 
@@ -97,11 +93,7 @@ def _swatch(imol: int) -> str:
 
 
 def _describe_new(models: list[str], maps: list[str]) -> str:
-    """Describe the molecules a load added, e.g. 'model 0, 2Fo-Fc map 1, ...'.
-
-    Only the molecules that appeared are named, so loading the tutorial into a
-    session that already had things open does not claim credit for them.
-    """
+    """Describe the molecules a load added, e.g. 'model 0, 2Fo-Fc map 1, ...'."""
     parts = [f"model {imol} ({_name(int(imol))})" for imol in models]
     for imol in maps:
         try:
@@ -134,7 +126,7 @@ def load_tutorial(**_: Optional[str]) -> str:
         return "Loaded the tutorial model and data"
 
     # Diff the molecule list around the load so the summary names what this
-    # command actually added rather than everything that happens to be open.
+    # command actually added.
     before_models, before_maps = set(loaded_models()), set(loaded_maps())
     coot.load_tutorial_model_and_data()
     new_models = sorted(set(loaded_models()) - before_models, key=int)
@@ -144,11 +136,8 @@ def load_tutorial(**_: Optional[str]) -> str:
     summary = f"Loaded the tutorial: {loaded}" if loaded else \
         "Loaded the tutorial model and data"
 
-    # Updating maps is what makes the tutorial behave the way the tutorial
-    # describes - the density follows the atoms as you edit. It needs the
-    # refinement map and a difference map, which the load has just provided;
-    # if something is nonetheless missing (another dataset already open makes
-    # the refinement map ambiguous), the data is still loaded, so report the
+    # If something is missing (another dataset already open makes the
+    # refinement map ambiguous), the data is still loaded, so report the
     # reason rather than failing the whole command.
     from coot_commands.commands.settings import start_updating_maps
     try:

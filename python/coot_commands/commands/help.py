@@ -14,12 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""The built-in ``help`` command.
-
-This lists every registered command, grouped by category, using the
-metadata each one carries - so the help text stays correct automatically
-as commands are added.
-"""
+"""The built-in ``help`` command."""
 
 from __future__ import annotations
 
@@ -31,9 +26,7 @@ from coot_commands.registry import command
          category="Help")
 def show_help() -> str:
     """List the available commands, grouped by category."""
-    # Reuse the docs generator's grouping so help and the Markdown reference
-    # order commands identically.  Imported lazily to avoid an import cycle
-    # during command auto-discovery.
+    # Imported lazily to avoid an import cycle during command auto-discovery.
     from coot_commands.docs import commands_by_category
 
     lines = ["Available commands (type any of the examples):", ""]

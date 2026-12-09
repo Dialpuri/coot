@@ -14,12 +14,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 # Lesser General Public License for more details.
 
-"""Commands that fetch structures from online databases.
-
-These wrap the fetch helpers in :mod:`get_ebi` (the same code the File >
-Fetch menu uses): the PDBe for coordinates and EDS maps, and PDB-REDO for
-re-refined models and maps.
-"""
+"""Commands that fetch structures from online databases."""
 
 from __future__ import annotations
 

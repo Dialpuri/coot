@@ -16,22 +16,8 @@
 
 """Commands that try a fix, measure it, and keep it only if it helped.
 
-Everywhere else in this package a command is one Coot operation.  The
-commands here are *procedures*: they run several operations, score the
-residue after each (see :mod:`coot_commands.scoring`) and keep whichever
-result is best, reverting the rest.
-
-They exist for the assistant's sake.  Asking a small local model to run
-that loop itself - fit, measure, compare, decide, undo - takes half a dozen
-tool-calling rounds, and every round is a chance to mis-read a number or
-forget to check.  Encoding the loop in Python makes it deterministic: the
-model's only decision is *which* procedure to run, and the returned string
-narrates every step so it can report honestly on what happened.
-
-That narration is the whole interface.  A handler here must never return a
-bare "Done" - the string it returns is all the model will ever know about
-the outcome, so it carries the before and after numbers and says plainly
-when nothing worked.
+A handler here must never return a bare "Done" - the string it returns is
+all the model will ever know about the outcome.
 """
 
 from __future__ import annotations
@@ -76,7 +62,7 @@ class _Attempt:
          r"(?: (?:of |in )?model (?P<model>\S+))?",
          examples=["fix rotamer A/45", "fix rotamer A 45", "fix rotamer"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL},
+         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
          notes="Tries the standard rotamer repair sequence and keeps whichever "
                "result is best: score the residue, auto-fit the best rotamer, "
                "score again, then apply a backrub and score once more. The "
@@ -85,10 +71,10 @@ class _Attempt:
                "started. 'Best' means: out of rotamer-outlier territory first, "
                "then the highest density fit. Needs a refinement map. "
                + ACTIVE_RESIDUE_NOTE)
-def fix_rotamer(chain: Optional[str] = None, resno: Optional[str] = None,
+def fix_rotamer(res: Optional[str] = None,
                 model: Optional[str] = None) -> str:
     """Auto-fit then backrub a side chain, keeping whichever scores best."""
-    imol, chain_id, res, ins = resolve_residue(chain, resno, model)
+    imol, chain_id, res, ins = resolve_residue(res, model)
     imol_map = _require_refinement_map()
     if coot is None:
         return f"Fixed the rotamer of {chain_id}/{res} of model {imol}"
@@ -116,7 +102,6 @@ def fix_rotamer(chain: Optional[str] = None, resno: Optional[str] = None,
     attempts = [start]
     steps = [f"Started at {start.score.describe()}"]
 
-    # 1. Auto-fit: search the rotamer library for the best fit to the density.
     try:
         fit_score = coot.auto_fit_best_rotamer(imol, chain_id, res, ins, "",
                                                imol_map, 1, 0.01)
@@ -127,9 +112,6 @@ def fix_rotamer(chain: Optional[str] = None, resno: Optional[str] = None,
     except Exception as e:  # noqa: BLE001 - report, then still try the backrub
         steps.append(f"Auto-fit failed ({e})")
 
-    # 2. Backrub: a small backbone adjustment that often rescues a side chain
-    #    the rotamer search could not place.  Applied on top of the auto-fit,
-    #    which is how one would do it by hand.
     previous = attempts[-1]
     try:
         coot.backrub_rotamer(imol, chain_id, res, ins, "")
@@ -139,8 +121,8 @@ def fix_rotamer(chain: Optional[str] = None, resno: Optional[str] = None,
     except Exception as e:  # noqa: BLE001
         steps.append(f"Backrub failed ({e})")
 
-    # 3. Keep the best of them.  Ties go to the earlier attempt, so a fit that
-    #    changes nothing measurable leaves the model as it was.
+    # Ties go to the earlier attempt, so a fit that changes nothing
+    # measurable leaves the model as it was.
     best = start
     for attempt in attempts[1:]:
         if is_better(attempt.score, best.score):
@@ -162,16 +144,16 @@ def fix_rotamer(chain: Optional[str] = None, resno: Optional[str] = None,
          r"(?: (?:of |in )?model (?P<model>\S+))?",
          examples=["score residue A/45", "score residue A 45", "score residue"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL},
+         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
          notes="Reports how good one residue looks right now: its rotamer "
                "probability (with the outlier threshold), its density fit "
                "against the refinement map, and its clash volume. Use it "
                "before and after a fit to see whether the fit helped. "
                + ACTIVE_RESIDUE_NOTE)
-def score_residue(chain: Optional[str] = None, resno: Optional[str] = None,
+def score_residue(res: Optional[str] = None,
                   model: Optional[str] = None) -> str:
     """Report the rotamer, density fit and clashes of one residue."""
-    imol, chain_id, res, ins = resolve_residue(chain, resno, model)
+    imol, chain_id, res, ins = resolve_residue(res, model)
     if coot is None:
         return f"Scored {chain_id}/{res} of model {imol}"
     if not scoring.residue_name(imol, chain_id, res, ins):

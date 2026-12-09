@@ -2208,9 +2208,11 @@ void setup_claude_vte_terminal() {
    gtk_notebook_append_page(GTK_NOTEBOOK(notebook), command_widget, cmd_label);
 
    // Add the local-model Assistant tab (alpha)
-   GtkWidget *assistant_widget = create_assistant_tab_widget();
-   GtkWidget *assistant_label = gtk_label_new("Assistant (alpha)");
-   gtk_notebook_append_page(GTK_NOTEBOOK(notebook), assistant_widget, assistant_label);
+   if (graphics_info_t::enable_coot_assistant_flag) {
+      GtkWidget *assistant_widget = create_assistant_tab_widget();
+      GtkWidget *assistant_label = gtk_label_new("Assistant (alpha)");
+      gtk_notebook_append_page(GTK_NOTEBOOK(notebook), assistant_widget, assistant_label);
+   }
 
 #ifdef HAVE_COOT_FIGURE_AGENT
    // Add the vision-in-the-loop Figure tab (alpha)

@@ -22,6 +22,7 @@ from typing import Optional
 
 from coot_commands.registry import command
 from coot_commands.types import (RES_SPEC, resolve_model, resolve_residue,
+                                 parse_res, residue_ref_model,
                                  as_int, ArgType, CommandError,
                                  ACTIVE_MODEL_NOTE, ACTIVE_RESIDUE_NOTE)
 
@@ -37,18 +38,15 @@ CATEGORY = "Refinement"
 def _refine_zone(imol: int, chain_id: str, res1: int, res2: int) -> str:
     """Real-space refine a residue range, accepting the result immediately.
 
-    Mirrors Coot's own ``refine_active_residue`` helper: a refinement map
-    must be set, and we flip on immediate replacement so the refinement is
-    applied without the interactive accept/reject dialog, restoring the
-    previous state afterwards.
+    We flip on immediate replacement so the refinement is applied without
+    the interactive accept/reject dialog, restoring the previous state
+    afterwards.
     """
     if coot is None:
         return f"Refined {chain_id}/{res1}-{res2} of model {imol}"
     if coot.imol_refinement_map() < 0:
         raise CommandError("no map set for refinement - open a map first")
     lo, hi = (res1, res2) if res1 <= res2 else (res2, res1)
-    # Frame what is about to move: a range needs the whole span in view, not
-    # just one residue of it. No-op when autozoom is off (coot_commands.focus).
     from coot_commands.focus import autozoom_enabled, show_span
     if autozoom_enabled():
         show_span(imol, chain_id, lo, hi)
@@ -74,13 +72,13 @@ def _chain_residue_range(imol: int, chain_id: str) -> tuple[int, int]:
     last = coot.seqnum_from_serial_number(imol, chain_id, n - 1)
     return first, last
 
+
 def _refine_sphere(imol: int, chain_id: str, res: int, ins: str = "") -> str:
     """Real-space refine the sphere of atoms around a residue.
 
     ``rsr_sphere_refine`` acts on the *active* atom rather than taking a
     residue argument, so we first set the go-to atom to the target residue
-    (which also makes it active), then refine, using the same immediate-
-    replacement save/restore dance as :func:`_refine_zone`.
+    (which also makes it active).
     """
     if coot is None:
         return f"Refined the sphere around {chain_id}/{res} of model {imol}"
@@ -99,21 +97,22 @@ def _refine_sphere(imol: int, chain_id: str, res: int, ins: str = "") -> str:
             coot.set_refinement_immediate_replacement(0)
     return f"Refined the sphere around {chain_id}/{res} of model {imol}"
 
+
 @command(r"(?:real[- ]space )?refine "
          r"(?:model (?P<model>\S+) )?"
-         r"(?:residues? )?(?P<chain>[A-Za-z0-9])[ /](?P<res1>-?\d+)"
+         r"(?:residues? )?" + RES_SPEC +
          r"(?: to |\s*-\s*)(?P<res2>-?\d+)",
          examples=["refine A 45 to 50", "refine A/45-50",
-                   "real space refine A 100 to 105"],
+                   "real space refine A 100 to 105", "refine //A/45-50"],
          category=CATEGORY,
+         arg_types={"res": ArgType.RESIDUE},
          notes="Real-space refines the given residue range against the "
                "refinement map. " + ACTIVE_MODEL_NOTE)
-def refine_range(chain: str, res1: str, res2: str,
-                 model: Optional[str] = None) -> str:
+def refine_range(res: str, res2: str, model: Optional[str] = None) -> str:
     """Real-space refine a range of residues."""
-    imol = resolve_model(model)
-    return _refine_zone(imol, chain.upper(),
-                        as_int(res1, "residue number"),
+    ref = parse_res(res)
+    imol = residue_ref_model(ref, model)
+    return _refine_zone(imol, ref.chain, ref.resno,
                         as_int(res2, "residue number"))
 
 
@@ -137,17 +136,18 @@ def refine_chain(chain: str, model: Optional[str] = None) -> str:
 
 @command(r"(?:real[- ]space )?refine "
          r"(?:model (?P<model>\S+) )?"
-         r"(?:residue |res )?(?P<chain>[A-Za-z0-9])[ /](?P<resno>-?\d+)",
-         examples=["refine A 45", "refine A/45", "refine residue B 12"],
+         r"(?:residue |res )?" + RES_SPEC,
+         examples=["refine A 45", "refine A/45", "refine residue B 12",
+                   "refine A45", "refine /0/A/45"],
          category=CATEGORY,
+         arg_types={"res": ArgType.RESIDUE},
          notes="Real-space refines a single residue against the refinement "
                "map. " + ACTIVE_MODEL_NOTE)
-def refine_residue(chain: str, resno: str,
-                   model: Optional[str] = None) -> str:
+def refine_residue(res: str, model: Optional[str] = None) -> str:
     """Real-space refine a single residue."""
-    imol = resolve_model(model)
-    res = as_int(resno, "residue number")
-    return _refine_zone(imol, chain.upper(), res, res)
+    ref = parse_res(res)
+    imol = residue_ref_model(ref, model)
+    return _refine_zone(imol, ref.chain, ref.resno, ref.resno)
 
 
 @command(r"(?:real[- ]space )?refine(?: (?:the )?active(?: residue)?"
@@ -172,12 +172,13 @@ def refine_active(**_: Optional[str]) -> str:
          r"(?: (?:residue |res )?" + RES_SPEC + r")?",
          examples=["refine sphere A/89", "refine sphere A 89", "refine sphere"],
          category=CATEGORY,
+         arg_types={"res": ArgType.RESIDUE},
          notes="Real-space refines the sphere of atoms around the named "
                "residue against the refinement map. " + ACTIVE_RESIDUE_NOTE)
-def refine_sphere(chain: Optional[str] = None, resno: Optional[str] = None,
+def refine_sphere(res: Optional[str] = None,
                   model: Optional[str] = None) -> str:
     """Real-space refine the sphere around a residue."""
-    imol, chain_id, res, ins = resolve_residue(chain, resno, model)
+    imol, chain_id, res, ins = resolve_residue(res, model)
     return _refine_sphere(imol, chain_id, res, ins)
 
 

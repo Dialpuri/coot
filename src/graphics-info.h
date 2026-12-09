@@ -1335,6 +1335,7 @@ public:
    static short int run_state_file_status;
    static bool state_file_was_run_flag;
    static bool run_startup_scripts_flag;
+   static bool enable_coot_assistant_flag;
 
 
    // Go To Atom
