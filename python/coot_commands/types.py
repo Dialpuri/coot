@@ -36,6 +36,10 @@ class CommandError(Exception):
     """Raised when an argument cannot be resolved."""
 
 
+class NoMatch(CommandError):
+    """Raised by a handler whose pattern matched text it can't use, so dispatch tries the next command."""
+
+
 def _require_coot() -> Any:
     if coot is None:
         raise CommandError("the Coot API is not available")
@@ -249,6 +253,29 @@ COLOURS: dict[str, tuple[float, float, float]] = {
 }
 
 
+def resolve_selection(text: str) -> str:
+    """Check *text* names a selection or is a valid selection expression that selects atoms."""
+    c = _require_coot()
+    n = c.count_atoms_in_selection(text)
+    if n < 0:
+        error = c.selection_last_error()
+        if error == "nothing is selected":
+            raise CommandError("Nothing is selected")
+        raise NoMatch(f"not a selection: {error}")
+    if n == 0:
+        raise CommandError(f"'{text}' selects no atoms")
+    return text
+
+
+def selection_names() -> List[str]:
+    if coot is None:
+        return []
+    try:
+        return [str(name) for name in coot.selection_names_py()]
+    except Exception:
+        return []
+
+
 def resolve_colour(name: str) -> tuple[float, float, float]:
     """Resolve a colour name to an (r, g, b) tuple, or raise CommandError."""
     key = str(name).strip().lower()
@@ -396,6 +423,7 @@ class ArgType(enum.Enum):
     COLOUR = "colour"
     PATH = "path"
     RESIDUE = "residue"
+    SELECTION = "selection"
 
     def candidates(self) -> List[str]:
         """Return the current completion candidates for this type."""
@@ -405,6 +433,8 @@ class ArgType(enum.Enum):
             return loaded_maps()
         if self is ArgType.COLOUR:
             return colour_names()
+        if self is ArgType.SELECTION:
+            return selection_names()
         # Returning [] here also makes the matcher treat a typed path as a
         # free-form value it need not verify.
         return []

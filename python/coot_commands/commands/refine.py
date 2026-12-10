@@ -101,7 +101,7 @@ def _refine_sphere(imol: int, chain_id: str, res: int, ins: str = "") -> str:
 @command(r"(?:real[- ]space )?refine "
          r"(?:model (?P<model>\S+) )?"
          r"(?:residues? )?" + RES_SPEC +
-         r"(?: to |\s*-\s*)(?P<res2>-?\d+)",
+         r"(?: to |\s*-\s*)(?P<res2>-?\d+)$",
          examples=["refine A 45 to 50", "refine A/45-50",
                    "real space refine A 100 to 105", "refine //A/45-50"],
          category=CATEGORY,
@@ -118,7 +118,7 @@ def refine_range(res: str, res2: str, model: Optional[str] = None) -> str:
 
 @command(r"(?:real[- ]space )?refine "
          r"(?:model (?P<model>\S+) )?"
-         r"chain (?P<chain>[A-Za-z0-9])",
+         r"chain (?P<chain>[A-Za-z0-9])$",
          examples=["refine chain A", "refine chain B"],
          category=CATEGORY,
          notes="Real-space refines a whole chain (its full residue range) "
@@ -136,7 +136,7 @@ def refine_chain(chain: str, model: Optional[str] = None) -> str:
 
 @command(r"(?:real[- ]space )?refine "
          r"(?:model (?P<model>\S+) )?"
-         r"(?:residue |res )?" + RES_SPEC,
+         r"(?:residue |res )?" + RES_SPEC + "$",
          examples=["refine A 45", "refine A/45", "refine residue B 12",
                    "refine A45", "refine /0/A/45"],
          category=CATEGORY,

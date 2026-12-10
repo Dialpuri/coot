@@ -79,6 +79,7 @@ nobase_dist_pkgpython_PYTHON = \
    coot_commands/commands/navigation.py       \
    coot_commands/commands/refine.py           \
    coot_commands/commands/representation.py   \
+   coot_commands/commands/selection.py        \
    coot_commands/commands/appearance.py       \
    coot_commands/commands/labels.py           \
    coot_commands/commands/model_edit.py       \

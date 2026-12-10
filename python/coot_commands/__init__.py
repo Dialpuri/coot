@@ -30,7 +30,8 @@ from . import commands
 
 def _discover_command_modules() -> None:
     """Import every module under coot_commands.commands so they register."""
-    for _finder, name, _ispkg in pkgutil.iter_modules(commands.__path__):
+    names = [name for _finder, name, _ispkg in pkgutil.iter_modules(commands.__path__)]
+    for name in sorted(names, key=lambda name: name == "selection"):
         importlib.import_module(f"{__name__}.commands.{name}")
 
 

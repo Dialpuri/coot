@@ -110,7 +110,7 @@ def set_zoom(factor: str) -> str:
 # first.
 @command(r"(?:zoom|view|frame) (?:to |on )?(?:fit )?"
          r"(?:residue |res )?" + RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
+         r"(?: (?:of |in )?model (?P<model>\S+))?$",
          examples=["zoom to A/45", "zoom to residue A 45", "zoom on A/45"],
          category=CATEGORY,
          arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
@@ -127,7 +127,7 @@ def zoom_to_residue(res: str, model: Optional[str] = None) -> str:
 
 
 @command(r"(?:zoom|view|frame) (?:to |on )?(?:fit )?chain (?P<chain>[A-Za-z0-9])"
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
+         r"(?: (?:of |in )?model (?P<model>\S+))?$",
          examples=["zoom to chain A", "zoom on chain B"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},

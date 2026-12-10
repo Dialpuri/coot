@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 from typing import Callable, Dict, Iterable, Optional
 
+from coot_commands.types import NoMatch
+
 Handler = Callable[..., str]
 
 # Maps a regex named group to the kind of value it accepts.  Used only by the
@@ -120,6 +122,8 @@ def dispatch(text: str) -> Optional[str]:
     for cmd in _COMMANDS:
         match = cmd.regex.match(norm)
         if match:
-           return cmd.handler(**match.groupdict())
-
+            try:
+                return cmd.handler(**match.groupdict())
+            except NoMatch:
+                continue
     return None

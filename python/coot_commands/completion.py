@@ -25,6 +25,7 @@ from __future__ import annotations
 from typing import List, Sequence, Tuple
 
 from coot_commands.registry import all_commands, normalise
+from coot_commands.types import ArgType
 
 # Leading verbs that are interchangeable across the validation family.
 # "show", "list" and "find" are deliberately left out: they head their own
@@ -118,8 +119,9 @@ def _prefix_matches(cmd, words_ex, is_arg, arg_name, fixed) -> bool:
     """
     for i, typed in enumerate(fixed):
         if is_arg[i]:
-            options = _spec_candidates(cmd.arg_types.get(arg_name[i]))
-            if options and typed.lower() not in {o.lower() for o in options}:
+            spec = cmd.arg_types.get(arg_name[i])
+            options = _spec_candidates(spec)
+            if (options or spec is ArgType.SELECTION) and typed.lower() not in {o.lower() for o in options}:
                 return False
         elif words_ex[i].lower() != typed.lower():
             if not _is_verb_synonym(cmd, words_ex, i, typed):

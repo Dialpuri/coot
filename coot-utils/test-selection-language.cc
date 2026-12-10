@@ -1,0 +1,284 @@
+/*
+ * coot-utils/test-selection-language.cc
+ *
+ * Copyright 2026 by Medical Research Council
+ * Author: Jordan Dialpuri
+ *
+ * This file is part of Coot
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation; either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copies of the GNU General Public License and
+ * the GNU Lesser General Public License along with this program; if not,
+ * write to the Free Software Foundation, Inc., 51 Franklin Street,
+ * Fifth Floor, Boston, MA, 02110-1301, USA.
+ * See http://www.gnu.org/licenses/
+ *
+ */
+
+#include <iostream>
+#include <set>
+
+#include "selection-language.hh"
+
+namespace {
+
+   int n_failures = 0;
+
+   void check(bool ok, const std::string &what) {
+      if (!ok) {
+         std::cout << "FAIL: " << what << std::endl;
+         n_failures++;
+      }
+   }
+
+   struct atom_def_t {
+      const char *name;
+      const char *element;
+      float x, y, z;
+   };
+
+   mmdb::Residue *add_residue(mmdb::Chain *chain, const char *res_name, int resno,
+                              const std::vector<atom_def_t> &atoms, bool het,
+                              float b_factor = 20.0f, float occupancy = 1.0f) {
+      mmdb::Residue *residue = new mmdb::Residue;
+      residue->SetResID(res_name, resno, "");
+      chain->AddResidue(residue);
+      for (const auto &def : atoms) {
+         mmdb::Atom *at = new mmdb::Atom;
+         at->SetAtomName(def.name);
+         at->SetElementName(def.element);
+         at->SetCoordinates(def.x, def.y, def.z, occupancy, b_factor);
+         at->Het = het;
+         residue->AddAtom(at);
+      }
+      return residue;
+   }
+
+   std::vector<atom_def_t> amino_acid(const std::string &type, float x) {
+      std::vector<atom_def_t> atoms = {
+         {" N  ", "N", x - 1.0f, 0.0f, 0.0f}, {" CA ", "C", x, 0.0f, 0.0f},
+         {" C  ", "C", x + 1.0f, 0.0f, 0.0f}, {" O  ", "O", x + 1.0f, 1.0f, 0.0f} };
+      if (type != "GLY") atoms.push_back({" CB ", "C", x, -1.5f, 0.0f});
+      if (type == "SER") atoms.push_back({" OG ", "O", x, -3.0f, 0.0f});
+      return atoms;
+   }
+
+   struct molecule_t {
+      mmdb::Manager *mol;
+      mmdb::PPAtom atoms;
+      int n_atoms;
+      mmdb::Residue *gly;
+   };
+
+   molecule_t make_molecule_0() {
+      molecule_t m;
+      m.mol = new mmdb::Manager;
+      mmdb::Model *model = new mmdb::Model;
+      m.mol->AddModel(model);
+      mmdb::Chain *chain_a = new mmdb::Chain;
+      chain_a->SetChainID("A");
+      model->AddChain(chain_a);
+      add_residue(chain_a, "ALA", 1, amino_acid("ALA", 3.8f), false);
+      m.gly = add_residue(chain_a, "GLY", 2, amino_acid("GLY", 7.6f), false, 60.0f);
+      add_residue(chain_a, "SER", 3, amino_acid("SER", 11.4f), false);
+      add_residue(chain_a, "LIG", 101, {{" C1 ", "C", 11.4f, 4.0f, 0.0f}, {" C2 ", "C", 12.4f, 4.0f, 0.0f},
+                                         {" O1 ", "O", 13.4f, 4.0f, 0.0f}}, true, 20.0f, 0.5f);
+      add_residue(chain_a, "ZN", 201, {{"ZN  ", "ZN", 30.0f, 30.0f, 30.0f}}, true);
+      mmdb::Chain *chain_w = new mmdb::Chain;
+      chain_w->SetChainID("W");
+      model->AddChain(chain_w);
+      add_residue(chain_w, "HOH", 301, {{" O  ", "O", 11.4f, 7.0f, 0.0f}}, true);
+      add_residue(chain_w, "HOH", 302, {{" O  ", "O", 50.0f, 50.0f, 50.0f}}, true);
+      m.mol->FinishStructEdit();
+      int selhnd = m.mol->NewSelection();
+      m.mol->SelectAtoms(selhnd, 0, "*", mmdb::ANY_RES, "*", mmdb::ANY_RES, "*", "*", "*", "*", "*");
+      m.mol->GetSelIndex(selhnd, m.atoms, m.n_atoms);
+      return m;
+   }
+
+   molecule_t make_molecule_1() {
+      molecule_t m;
+      m.mol = new mmdb::Manager;
+      mmdb::Model *model = new mmdb::Model;
+      m.mol->AddModel(model);
+      mmdb::Chain *chain_b = new mmdb::Chain;
+      chain_b->SetChainID("B");
+      model->AddChain(chain_b);
+      add_residue(chain_b, "ALA", 1, amino_acid("ALA", 100.0f), false);
+      m.mol->FinishStructEdit();
+      int selhnd = m.mol->NewSelection();
+      m.mol->SelectAtoms(selhnd, 0, "*", mmdb::ANY_RES, "*", mmdb::ANY_RES, "*", "*", "*", "*", "*");
+      m.mol->GetSelIndex(selhnd, m.atoms, m.n_atoms);
+      m.gly = nullptr;
+      return m;
+   }
+
+}
+
+int main(int argc, char **argv) {
+
+   mmdb::InitMatType();
+
+   molecule_t m0 = make_molecule_0();
+   molecule_t m1 = make_molecule_1();
+
+   coot::selection::context_t context;
+   context.molecules.push_back(coot::selection::molecule_atoms_t(0, m0.mol, m0.atoms, m0.n_atoms));
+   context.molecules.push_back(coot::selection::molecule_atoms_t(1, m1.mol, m1.atoms, m1.n_atoms));
+   context.active_imol = 0;
+   context.active_residue = m0.gly;
+   context.current_selection = "site";
+   context.named_selection = [&context] (const std::string &name, coot::selection::atom_mask_t &mask) {
+      if (name != "site") return false;
+      mask = coot::selection::select("ligand", context).mask;
+      return true;
+   };
+
+   auto count = [&context] (const std::string &expression) {
+      coot::selection::result_t r = coot::selection::select(expression, context);
+      if (!r.success) {
+         std::cout << "  '" << expression << "' failed: " << r.error_message << std::endl;
+         return -1;
+      }
+      return static_cast<int>(r.n_selected_atoms());
+   };
+
+   context.residue_property = [&m0] (const std::string &property, int imol, std::set<mmdb::Residue *> &residues,
+                                     std::string &error) {
+      if (property == "poorly fitting residues") {
+         error = "poorly fitting residues need a refinement map";
+         return false;
+      }
+      if (property == "Ramachandran outliers" && imol == 0)
+         residues.insert(m0.gly);
+      return true;
+   };
+
+   std::vector<std::pair<std::string, int> > expected_counts = {
+      {"everything", 26}, {"nothing", 0}, {"all", 26}, {"none", 0},
+      {"chain A", 19}, {"chain a", 19}, {"chain W", 2}, {"chains A and W", 21}, {"chain A, W", 21},
+      {"chain A and chain W", 21}, {"chain", 26},
+      {"residues 1 to 2", 14}, {"residues 1, 3", 16}, {"residues 1 and 3", 16}, {"residue 2", 4},
+      {"A1 and A2", 9}, {"A1, A2 and A3", 15}, {"A1 to A3", 15}, {"A1 to 2", 9}, {"residue A2", 4},
+      {"histidines", 0}, {"serines", 6}, {"glycine", 4}, {"GLY residues", 4}, {"residues named GLY", 4},
+      {"HOH", 2}, {"ZN", 1},
+      {"sulfur atoms", 0}, {"oxygen atoms", 8}, {"oxygen", 8}, {"element O", 8}, {"zinc", 1},
+      {"CA atoms", 4}, {"atoms named CA and CB", 7},
+      {"B-factor above 50", 4}, {"b-factor > 50", 4}, {"B factor over 50", 4}, {"occupancy below 1", 3},
+      {"B-factor between 10 and 30", 22}, {"occupancy at least 1", 23},
+      {"protein", 20}, {"polymer", 20}, {"nucleic acid", 0}, {"ligands", 3}, {"the ligand", 3},
+      {"waters", 2}, {"ions", 1}, {"hetatm", 6}, {"hydrogens", 0},
+      {"side chains", 4}, {"main chain", 16}, {"backbone", 16},
+      {"waters near the ligand", 1}, {"residues near the ligand", 11}, {"residues close to the ligand", 11},
+      {"residues within 3.5 of the ligand", 10}, {"residues within 3.5 \xC3\x85 of ligand", 10},
+      {"residues within 3.5A of ligand", 10}, {"residues within 3.5 A of ligand", 10},
+      {"residues that are near the ligand", 11},
+      {"chains containing ZN", 19}, {"chains containing zinc", 19}, {"residues containing oxygen", 25},
+      {"protein without hydrogens", 20}, {"everything except waters and ions", 23},
+      {"protein but not chain B", 15}, {"protein and chain A and chain B", 20},
+      {"chain A side chains", 3}, {"serines in chain A", 6}, {"side chains of residues 1 to 3", 4},
+      {"N-terminus of chain A", 5}, {"C-terminus", 11}, {"N-termini", 10}, {"alternate conformations", 0},
+      {"Ramachandran outliers", 4}, {"Ramachandran outliers near the ligand", 4},
+      {"Ramachandran outliers in chain B", 0}, {"this residue", 4}, {"here", 4},
+      {"site", 3}, {"site or ions", 4}, {"selection", 3}, {"the selection", 3}, {"current selection or ions", 4}, {"active or A1", 9},
+      {"protein water", 0}, {"residues near the ligand in chain W", 1}, {"residues near (the ligand in chain W)", 0},
+      {"residues near side chains of A3", 10}, {"residues with B-factor above 50 in chain A", 4},
+      {"c. A+W", 21}, {"resi 1-2", 14}, {"resi 1+3", 16}, {"resi 1:2", 14}, {"resn GLY+SER", 10},
+      {"name CA", 4}, {"name C*", 13}, {"elem O", 8}, {"alt A", 0}, {"b > 50", 4}, {"b>=60", 4},
+      {"q < 1", 3}, {"q = 1", 23}, {"model 1", 5}, {"model 0+1", 26}, {"models 0 and 1", 26},
+      {"A1", 5}, {"a2", 4}, {"A/3/CB", 1}, {"A/1-2", 9}, {"//A/1-2", 9}, {"/0/A/1", 5}, {"/1/B/1", 5},
+      {"/1/A/1", 0}, {"/0", 21}, {"A 3", 6}, {"A 1-2", 9},
+      {"chain A and not protein", 4}, {"protein or water", 22}, {"not protein and chain A", 4},
+      {"protein and (chain A or solvent)", 15}, {"!protein & chain A", 4}, {"protein | water", 22},
+      {"byres name OG", 6}, {"br. name OG", 6}, {"bychain name OG", 19},
+      {"solvent within 3.5 of ligand", 1}, {"ligand around 3.5", 2}, {"byres ligand around 3.5", 7},
+      {"ligand expand 3.5", 5}, {"protein within 3.5 of not protein", 1}
+   };
+   for (const auto &item : expected_counts) {
+      int n = count(item.first);
+      check(n == item.second, "'" + item.first + "' selected " + std::to_string(n) +
+            ", expected " + std::to_string(item.second));
+   }
+   check(count("helices") >= 0 && count("strands") >= 0 && count("loops") >= 0, "secondary structure selects");
+
+   std::vector<std::pair<std::string, std::string> > expected_errors = {
+      {"", "empty selection"},
+      {"protein and", "expected a selection after 'and'"},
+      {"foo", "unknown keyword or selection 'foo'"},
+      {"(protein", "expected ')'"},
+      {"protein)", "unmatched ')'"},
+      {"b is 50", "expected a comparison like 'above 60' after 'b'"},
+      {"B-factor 50 and protein", "expected a comparison like 'above 60' after 'B-factor'"},
+      {"within 5 of ligand", "unexpected 'within'"},
+      {"resi x", "expected residue numbers like 45, 40 to 50 or 40-50"},
+      {"ligand around", "expected a selection after 'around'"},
+      {"protein within 5 ligand", "expected 'of' after 'within 5'"},
+      {"A1 to B3", "a range needs two residues in the same chain, like A40 to A50"},
+      {"poorly fitting residues", "poorly fitting residues need a refinement map"}
+   };
+   for (const auto &item : expected_errors) {
+      coot::selection::result_t r = coot::selection::select(item.first, context);
+      check(!r.success && r.error_message == item.second,
+            "'" + item.first + "' gave error '" + r.error_message + "', expected '" + item.second + "'");
+   }
+
+   coot::selection::result_t foo_error = coot::selection::select("protein foo", context);
+   check(foo_error.error_position == 8, "error position for 'protein foo' is " +
+         std::to_string(foo_error.error_position));
+
+   check(coot::selection::is_valid_name("site"), "'site' is a valid name");
+   check(coot::selection::is_valid_name("my_site"), "'my_site' is a valid name");
+   check(!coot::selection::is_valid_name("A45"), "'A45' looks like a residue");
+   check(!coot::selection::is_valid_name("s1"), "'s1' looks like a residue");
+   check(!coot::selection::is_valid_name("chain"), "'chain' is a keyword");
+   check(!coot::selection::is_valid_name("1abc"), "'1abc' starts with a digit");
+   check(!coot::selection::is_valid_name("zinc"), "'zinc' is an element");
+   check(!coot::selection::is_valid_name("histidines"), "'histidines' is a residue type");
+   check(!coot::selection::is_valid_name("waters"), "'waters' is a keyword");
+
+   auto cids_for = [&] (const std::string &expression) {
+      coot::selection::result_t r = coot::selection::select(expression, context);
+      return coot::selection::mask_to_cids(m0.atoms, m0.n_atoms, r.mask[0]);
+   };
+   auto joined = [] (const std::vector<std::string> &cids) {
+      std::string s;
+      for (const auto &cid : cids) s += (s.empty() ? "" : " ") + cid;
+      return s;
+   };
+   std::vector<std::pair<std::string, std::string> > expected_cids = {
+      {"chain A and resi 1-2", "//A/1-2"},
+      {"resi 1 and name CA+CB", "//A/1/CA,CB"},
+      {"chain A and resi 1+3", "//A/1 //A/3"},
+      {"name CA", "//A/1-3/CA"},
+      {"name CA or resi 3", "//A/1-2/CA //A/3"},
+      {"name CA+CB", "//A/1/CA,CB //A/2/CA //A/3/CA,CB"},
+      {"ligand or solvent", "//A/101 //W/301-302"},
+      {"none", ""}
+   };
+   for (const auto &item : expected_cids) {
+      std::string got = joined(cids_for(item.first));
+      check(got == item.second, "CIDs for '" + item.first + "' are '" + got + "', expected '" + item.second + "'");
+   }
+
+   for (const std::string expression : {"byres ligand around 3.5", "name CA or ligand", "sidechain", "name CA", "bb. or ligand"}) {
+      coot::selection::result_t r = coot::selection::select(expression, context);
+      std::string union_expression;
+      for (const auto &cid : coot::selection::mask_to_cids(m0.atoms, m0.n_atoms, r.mask[0]))
+         union_expression += (union_expression.empty() ? "" : " or ") + std::string("/0") + cid.substr(1);
+      coot::selection::result_t back = coot::selection::select(union_expression, context);
+      check(back.mask[0] == r.mask[0], "CIDs for '" + expression + "' select the same atoms");
+   }
+
+   if (n_failures == 0)
+      std::cout << "PASS: test-selection-language" << std::endl;
+   return n_failures == 0 ? 0 : 1;
+}

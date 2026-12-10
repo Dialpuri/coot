@@ -1926,6 +1926,8 @@ graphics_info_t::draw_molecules(stereo_eye_t eye) {
 
    draw_molecules_other_meshes(eye, PASS_TYPE_STANDARD);
 
+   draw_selection_halos(eye);
+
    draw_map_molecules(eye, true); // transparent
 
    draw_generic_objects(PASS_TYPE_STANDARD, eye);
@@ -2125,6 +2127,8 @@ graphics_info_t::draw_molecules_with_shadows(stereo_eye_t eye) {
    // draw_model_molecules();
 
    // transparent things...
+
+   draw_selection_halos(eye);
 
    // transparent maps last, so they blend over (and don't occlude) the opaque geometry above
    for (int i=0; i<n_mols; i++) {
@@ -4636,6 +4640,8 @@ graphics_info_t::draw_hud_elements() {
    draw_hud_refinement_dialog_arrow_tab();
 
    draw_hud_colour_bar();
+
+   draw_selection_box();
 
 }
 

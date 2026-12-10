@@ -35,7 +35,7 @@ CATEGORY = "Navigation"
 
 @command(r"(?:go to|centre on|center on|goto) "
          r"(?:model (?P<model>\S+) )?"
-         r"(?:residue |res )?" + RES_SPEC,
+         r"(?:residue |res )?" + RES_SPEC + "$",
          examples=["go to A 45", "centre on A/45", "go to model 0 B 12",
                    "go to A45", "go to //A/45/CB", "go to /0/A/45"],
          category=CATEGORY,

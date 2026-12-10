@@ -41,6 +41,10 @@ _ARG_DESCRIPTIONS = {
     ArgType.COLOUR: "A colour name, e.g. \"red\" or \"sky blue\".",
     ArgType.RESIDUE: "A residue: chain and number, e.g. \"A/45\", or a CID "
                      "such as \"/0/A/45/CB\" (molecule 0, atom CB).",
+    ArgType.SELECTION: "A named selection (e.g. \"pocket\") or a plain-English description of "
+                       "atoms, e.g. \"residues near the ligand\", \"chain A side chains\", "
+                       "\"A45 and A50\", \"waters within 3.5 Å of A45\", "
+                       "\"Ramachandran outliers in chain B\", \"residues with B-factor above 60\".",
 }
 
 # The fallback the shared resolvers apply when the model omits an optional

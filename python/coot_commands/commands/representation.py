@@ -116,7 +116,7 @@ def _hide_rep(imol: int, style: str, label: str) -> str:
     return f"Hiding {label} for model {imol}"
 
 
-@command(r"show ribbons?(?: (?:for|of) model (?P<model>\S+))?",
+@command(r"show ribbons?(?: (?:for|of) model (?P<model>\S+))?$",
          examples=["show ribbons", "show ribbons for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
@@ -128,7 +128,7 @@ def show_ribbons(model: Optional[str] = None) -> str:
     return _show_rep(imol, "Ribbon", "colorRampChainsScheme", "ribbons")
 
 
-@command(r"hide ribbons?(?: (?:for|of) model (?P<model>\S+))?",
+@command(r"hide ribbons?(?: (?:for|of) model (?P<model>\S+))?$",
          examples=["hide ribbons", "hide ribbons for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
@@ -140,7 +140,7 @@ def hide_ribbons(model: Optional[str] = None) -> str:
     return _hide_rep(imol, "Ribbon", "ribbons")
 
 
-@command(r"show (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?",
+@command(r"show (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?$",
          examples=["show surface", "show surface for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
@@ -152,7 +152,7 @@ def show_surface(model: Optional[str] = None) -> str:
     return _show_rep(imol, "MolecularSurface", "Chain", "molecular surface")
 
 
-@command(r"hide (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?",
+@command(r"hide (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?$",
          examples=["hide surface", "hide surface for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},

@@ -3996,6 +3996,8 @@ molecule_class_info_t::make_bonds_type_checked(const char *caller) {
 
    if (! g.use_graphics_interface_flag) return;
 
+   graphics_info_t::molecule_changed_for_selections(imol_no);
+
    coot::protein_geometry *geom_p = g.Geom_p();
 
    std::set<int> dummy;
@@ -4915,6 +4917,8 @@ molecule_class_info_t::make_bonds_type_checked(const std::set<int> &no_bonds_to_
    }
 
    bool force_rebonding = true; // if we are here then we need to do rebonding (I think)
+
+   graphics_info_t::molecule_changed_for_selections(imol_no);
 
    graphics_info_t g; // urgh!  (But the best solution?)
    coot::protein_geometry *geom_p = g.Geom_p();
@@ -7169,6 +7173,8 @@ molecule_class_info_t::close_yourself() {
    atom_sel.n_selected_atoms = 0;
    atom_sel.atom_selection = NULL;
    atom_sel.mol = NULL;
+
+   graphics_info_t::molecule_changed_for_selections(imol_no);
 
    //
    // gl widget redraw is done in close_molecule

@@ -41,6 +41,7 @@ from coot_commands.commands import maps as maps_mod
 from coot_commands.commands import model_edit as model_edit_mod
 from coot_commands.commands import models as models_mod
 from coot_commands.commands import refine as refine_mod
+from coot_commands.commands import selection as selection_mod
 from coot_commands.commands import session as session_mod
 from coot_commands.commands import settings as settings_mod
 from coot_commands.commands import validation as validation_mod
@@ -64,6 +65,15 @@ class _FakeCoot:
 
     def is_valid_map_molecule(self, i):
         return 1 if i == 3 else 0
+
+    def count_atoms_in_selection(self, text):
+        return -1
+
+    def selection_last_error(self):
+        return "unknown keyword or selection"
+
+    def selection_names_py(self):
+        return []
 
 
 class _FakeCootFull(_FakeCoot):
@@ -462,7 +472,7 @@ def test_model_completion_shows_molecule_names():
 
 def test_new_command_keyword_completion():
     # list -> the two list commands' nouns.
-    assert complete("list ")[1] == ["maps", "models", "molecules"]
+    assert complete("list ")[1] == ["maps", "models", "molecules", "selections"]
     # fit -> only "ligand", so it fills in.
     assert complete("fit ") == ("fit ligand ", [])
     # find and "go to" offer the new nouns among their options.
@@ -1549,6 +1559,219 @@ def test_capture_and_restore_positions_covers_the_neighbours():
     resnos = sorted({entry[1] for entry in saved})
     assert resnos == [44, 45, 46]
     assert n == len(saved)
+
+
+class _FakeSelections(_FakeCootFull):
+    """Selections "site" (whole LIG A/101 plus the CA and CB of A/45) and "pocket" (A/40-41)."""
+
+    _ATOMS = {
+        "site": {0: [["A", 45, "", " CA ", ""], ["A", 45, "", " CB ", ""],
+                     ["A", 101, "", " C1 ", ""], ["A", 101, "", " O1 ", ""]]},
+        "pocket": {0: [["A", 40, "", " N  ", ""], ["A", 41, "", " N  ", ""]]},
+    }
+    _CIDS = {"site": {0: ["//A/45/CA,CB", "//A/101"]}, "pocket": {0: ["//A/40-41"]}}
+
+    def __init__(self):
+        super().__init__()
+        self.names = {}
+        self.current = "sele"
+        self.calls = []
+
+    def _known(self, text):
+        return text in self._ATOMS
+
+    def select_atoms(self, name, expression):
+        if not self._known(expression):
+            self.error = f"unknown keyword or selection '{expression}'"
+            return -1
+        self.names[name] = expression
+        self.current = name
+        return self.count_atoms_in_selection(expression)
+
+    def _resolve(self, text):
+        return self.names.get(text, text)
+
+    def count_atoms_in_selection(self, text):
+        text = self._resolve(text)
+        if not self._known(text):
+            self.error = f"unknown keyword or selection '{text}'"
+            return -1
+        return sum(len(v) for v in self._ATOMS[text].values())
+
+    def selection_last_error(self):
+        return self.error
+
+    def selection_names_py(self):
+        return sorted(self.names)
+
+    def selection_expression_py(self, name):
+        return self.names.get(name, False)
+
+    def current_selection(self):
+        return self.current
+
+    def deselect(self, name):
+        self.names.pop(name, None)
+
+    def selection_atom_specs_py(self, text):
+        return self._ATOMS[self._resolve(text)]
+
+    def selection_residue_specs_py(self, text):
+        out = {}
+        for imol, atoms in self._ATOMS[self._resolve(text)].items():
+            seen = []
+            for a in atoms:
+                if [a[0], a[1], a[2]] not in seen:
+                    seen.append([a[0], a[1], a[2]])
+            out[imol] = seen
+        return out
+
+    def selection_cids_py(self, text):
+        return self._CIDS[self._resolve(text)]
+
+    def copy_selection(self, source, name):
+        self.names[name] = self.names[source]
+        self.current = name
+        return self.count_atoms_in_selection(name)
+
+    def add_to_selection(self, name, expression):
+        self.calls.append(("add_to_selection", (name, expression)))
+        return self.count_atoms_in_selection(name)
+
+    def residue_name(self, imol, chain, resno, ins):
+        return "LIG" if resno == 101 else "SER"
+
+    def selection_centre_and_extent_py(self, text):
+        return [1.0, 2.0, 3.0, 12.0]
+
+    def set_rotation_centre(self, x, y, z):
+        self.calls.append(("set_rotation_centre", (x, y, z)))
+
+    def residue_info_py(self, imol, chain, resno, ins):
+        return [None] * (2 if resno == 101 else 8)
+
+    def __getattr__(self, name):
+        def record(*args):
+            self.calls.append((name, args))
+            return 7
+        return record
+
+
+def test_select_names_a_selection_and_reports_it():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        out = cli.run_command("select pocket")
+        assert "Selected 2 atoms (2 residues) in model 0" in out, out
+        out = cli.run_command("create selection called mine with site")
+        assert "Created selection mine: 4 atoms (2 residues) in model 0" in out, out
+        assert fake.names == {"sele": "pocket", "mine": "site"}
+        assert "Couldn't select 'bogus'" in cli.run_command("select bogus")
+
+
+def test_selection_commands_fall_through_to_other_commands():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        assert "Unrecognised command" in cli.run_command("show sequence")
+        assert "Unrecognised command" in cli.run_command("zoom nonsense words")
+        assert "Centred on site" in cli.run_command("zoom site")
+
+
+def test_selection_patterns_do_not_steal_existing_commands():
+    from coot_commands.registry import normalise
+    def first(text):
+        return next(c for c in all_commands() if c.regex.match(normalise(text))).name
+    assert first("go to A45") == "go_to_residue"
+    assert first("refine chain A") == "refine_chain"
+    assert first("refine chain A and resi 40-50") == "refine_selection"
+    assert first("show ribbons") == "show_ribbons"
+    assert first("show ribbon for chain A") == "show_representation"
+    assert first("delete residue A45") != "delete_selection"
+    assert first("refine A45 or A50") == "refine_selection"
+    assert first("refine A/45-50") == "refine_range"
+    assert first("zoom chain A and resi 40-50") == "zoom_selection"
+    assert first("zoom to chain B of model 1") == "zoom_to_chain"
+    assert first("go to A45 around 5") == "zoom_selection"
+
+
+def test_zoom_selection_centres_and_zooms():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        cli.run_command("zoom site")
+    names = [c[0] for c in fake.calls]
+    assert ("set_rotation_centre", (1.0, 2.0, 3.0)) in fake.calls
+    assert "set_zoom" in names
+
+
+def test_colour_selection_sends_palette_and_cids():
+    fake = _FakeSelections()
+    selection_mod._PALETTE.clear()
+    with _use_coot(fake, selection_mod):
+        assert "Coloured site red" in cli.run_command("colour site red")
+    calls = dict((c[0], c[1]) for c in fake.calls)
+    palette = calls["set_user_defined_colours_py"][0]
+    assert palette[0][0] == 0 and len(palette) == 1
+    assert calls["set_user_defined_atom_colour_by_selection_py"] == (0, [("//A/45/CA,CB", 0), ("//A/101", 0)])
+
+
+def test_delete_selection_deletes_whole_residues_and_single_atoms():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        fake.select_atoms("site", "site")
+        out = cli.run_command("delete site")
+    assert "Deleted 4 atoms in site" in out, out
+    assert ("delete_residues_py", (0, [["A", 101, ""]])) in fake.calls
+    deleted_atoms = [c[1] for c in fake.calls if c[0] == "delete_atom"]
+    assert deleted_atoms == [(0, "A", 45, "", " CA ", ""), (0, "A", 45, "", " CB ", "")]
+    assert "site" not in fake.names
+
+
+def test_refine_selection_refines_its_residues():
+    fake = _FakeSelections()
+    fake.imol_refinement_map = lambda: 1
+    fake.refinement_immediate_replacement_state = lambda: 0
+    with _use_coot(fake, selection_mod):
+        out = cli.run_command("refine pocket")
+    assert "Refined 2 residues in pocket" in out, out
+    assert ("refine_residues_py", (0, [["A", 40, ""], ["A", 41, ""]])) in fake.calls
+
+
+def test_naming_growing_and_describing_selections():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        cli.run_command("select site")
+        assert "Named the selection pocket: 4 atoms" in cli.run_command("name this selection pocket")
+        assert fake.current == "pocket"
+        cli.run_command("grow the selection by 3 Å")
+        assert ("grow_selection", ("pocket", 3.0)) in fake.calls
+        out = cli.run_command("what is selected?")
+        assert "protein: 1 residue - A/45" in out and "ligands: LIG A/101" in out, out
+        assert "Unrecognised command" in cli.run_command("add A50 to nowhere")
+
+
+def test_english_selection_commands_route_to_selection_handlers():
+    from coot_commands.registry import normalise
+    def first(text):
+        return next(c for c in all_commands() if c.regex.match(normalise(text))).name
+    assert first("show the ligand as sticks") == "show_representation"
+    assert first("show sticks for pocket") == "show_representation"
+    assert first("remove A50 from the selection") == "remove_from_selection"
+    assert first("clear the selection") == "deselect"
+    assert first("clear selections") == "clear_selections"
+    assert first("save pocket as pocket.pdb") == "save_selection"
+    assert first("invert the selection") == "invert_selection"
+
+
+def test_help_selections_shows_the_language():
+    out = cli.run_command("help selections")
+    assert "residues near the ligand" in out and "doc/selections.md" in out
+    assert "Available commands" in cli.run_command("help")
+
+
+def test_selection_completion_offers_selection_names():
+    fake = _FakeSelections()
+    fake.names = {"site": "site", "pocket": "pocket"}
+    with _use_coot(fake, selection_mod):
+        assert complete("deselect ")[1] == ["pocket", "site"]
 
 
 def _run():

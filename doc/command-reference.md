@@ -45,6 +45,7 @@ follows for free.
 - [Navigation](#navigation) - 4 commands
 - [Refinement](#refinement) - 6 commands
 - [Representation](#representation) - 8 commands
+- [Selections](#selections) - 23 commands
 - [Session](#session) - 5 commands
 - [Settings](#settings) - 16 commands
 - [State](#state) - 1 command
@@ -684,6 +685,221 @@ Draws a molecular surface for the whole model, coloured by chain. With no model 
 
 Show symmetry-related molecules.
 
+
+## Selections
+
+### `add A50 to the selection`
+
+Add atoms to a selection.
+
+Examples:
+
+- `add A50 to the selection`
+- `add waters near the ligand to pocket`
+
+With 'the selection', adds to the current selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `clear selections`
+
+Forget every named selection.
+
+### `colour pocket red`
+
+Colour the atoms of a selection.
+
+Examples:
+
+- `colour pocket red`
+- `colour chain B side chains orange`
+
+Switches the model to user-defined colours. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `copy pocket to a new model`
+
+Copy a selection into a new model.
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `create selection called site with residues near the ligand`
+
+Create a named selection.
+
+Examples:
+
+- `create selection called site with residues near the ligand`
+- `make a selection called pocket from A40 to A50 and the ligand`
+
+Stores the atoms under the name, makes it the current selection and highlights it. The name can then be used wherever a selection is accepted. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except', 'without' and 'but not' remove; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `delete pocket`
+
+Delete the atoms of a selection from the model.
+
+Examples:
+
+- `delete pocket`
+- `delete waters within 2 Å of the ligand`
+
+Deletes the selected atoms from the model (undo brings them back); whole residues are deleted as residues. Use 'deselect' to forget a selection instead. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `describe pocket`
+
+Describe what a selection contains.
+
+Examples:
+
+- `describe pocket`
+- `what is in pocket`
+- `count waters near the ligand`
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `deselect site`
+
+Forget a named selection.
+
+Examples:
+
+- `deselect site`
+- `clear the selection`
+
+With no name, forgets the current selection. The atoms are not changed.
+
+### `grow the selection by 3 Å`
+
+Grow a selection by whole residues within a distance.
+
+Examples:
+
+- `grow the selection by 3 Å`
+- `grow pocket by 2`
+
+Adds every residue with an atom within the distance of the selection.
+
+### `hide waters`
+
+Hide the atoms of a selection.
+
+Examples:
+
+- `hide waters`
+- `hide hydrogens in chain A`
+
+Stops drawing the selected atoms; 'show' with the same selection brings back every hidden atom of those models. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `invert the selection`
+
+Select everything that isn't selected, and nothing that is.
+
+Examples:
+
+- `invert the selection`
+- `invert pocket`
+
+### `list selections`
+
+List the named selections.
+
+### `name this selection pocket`
+
+Give the current selection a name.
+
+Keeps the current selection (for example one picked with Ctrl-click) under a name.
+
+### `refine pocket`
+
+Real-space refine the residues of a selection.
+
+Examples:
+
+- `refine pocket`
+- `refine Ramachandran outliers near the ligand`
+
+Refines every residue with an atom in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `regularize pocket`
+
+Regularize the residues of a selection.
+
+Regularizes every residue with an atom in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `remove A50 from the selection`
+
+Remove atoms from a selection.
+
+Examples:
+
+- `remove A50 from the selection`
+- `remove hydrogens from pocket`
+
+Only changes the selection; the atoms stay in the model. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `save pocket as pocket.pdb`
+
+Save the atoms of a selection to a coordinates file.
+
+Examples:
+
+- `save pocket as pocket.pdb`
+- `save chain A side chains to sidechains.cif`
+
+Writes PDB or mmCIF by the file extension. The selection must be in one model. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `select residues near the ligand`
+
+Select atoms and highlight them.
+
+Examples:
+
+- `select residues near the ligand`
+- `select chain A side chains`
+- `select Ramachandran outliers in chain B`
+
+Replaces the current unnamed selection (sele) and highlights it. Use 'create selection called NAME with ...' to keep a selection under a name. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except', 'without' and 'but not' remove; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `set selection mode residues`
+
+Choose whether a Ctrl-click selects atoms, residues or chains.
+
+Examples:
+
+- `set selection mode residues`
+- `set selection mode atoms`
+
+What a Ctrl-click in the graphics adds to or removes from the current selection.
+
+### `show the ligand as sticks`
+
+Draw a selection as sticks, ball and stick, ribbon or surface.
+
+Examples:
+
+- `show the ligand as sticks`
+- `show chain A as ribbon`
+- `show pocket as a surface`
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `show hydrogens`
+
+Show hidden atoms again.
+
+Draws again every hidden atom of the models in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `what is selected`
+
+Describe the current selection in words.
+
+### `zoom to pocket`
+
+Centre on a selection and zoom to fit it.
+
+Examples:
+
+- `zoom to pocket`
+- `centre on residues near the ligand`
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
 ## Session
 
