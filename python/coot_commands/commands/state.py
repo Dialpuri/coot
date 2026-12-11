@@ -28,10 +28,10 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "State"
+CATEGORY = "Build & edit"
 
 
-@command(r"undo",
+@command(template="undo",
          examples=["undo"],
          category=CATEGORY,
          notes="Undoes the last modification.")

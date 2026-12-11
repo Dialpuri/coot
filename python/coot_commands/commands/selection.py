@@ -27,6 +27,7 @@ import os
 from typing import Dict, List, Optional, Tuple
 
 from coot_commands import focus
+from coot_commands import residues as res_mod
 from coot_commands.registry import command
 from coot_commands.types import (ArgType, CommandError, NoMatch, _require_coot,
                                  resolve_colour, resolve_selection,
@@ -38,7 +39,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Selections"
+CATEGORY = "Select"
 
 SELECTION_NOTE = ("A selection is a name made with 'create selection', or a description such as "
                   "'residues near the ligand', 'chain A side chains', 'A45 and A50', "
@@ -88,8 +89,8 @@ SELECTION_LANGUAGE_NOTE = (
     "conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, "
     "clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. "
     "Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), "
-    "otherwise it narrows (chain A and side chains); 'or' and commas add; 'except', 'without' and "
-    "'but not' remove; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), "
+    "otherwise it narrows (chain A and side chains); 'or' and commas add; 'except' removes; "
+    "brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), "
     "'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. "
     "Starting with 'residues' or 'chains' gives whole residues or chains. ")
 
@@ -100,7 +101,7 @@ def _store(name: str, expression: str) -> None:
         raise CommandError(f"Couldn't select {expression!r}: {c.selection_last_error()}")
 
 
-@command(r"select (?P<expression>.+)",
+@command(template="select {expression}",
          examples=["select residues near the ligand", "select chain A side chains",
                    "select Ramachandran outliers in chain B"],
          category=CATEGORY,
@@ -114,12 +115,12 @@ def select(expression: str) -> str:
     return f"Selected {_summary('sele')}"
 
 
-@command(r"(?:create|make) (?:a )?(?:new )?selection (?:called|named) (?P<name>\S+) "
-         r"(?:with|from|containing|of) (?P<expression>.+)",
+@command(template="create [a] [new] selection called {name} with|from|of {expression}",
+         synonyms={"create": ["make"], "called": ["named"], "with": ["containing"]},
          examples=["create selection called site with residues near the ligand",
-                   "make a selection called pocket from A40 to A50 and the ligand"],
+                   "create a selection called pocket from A40 to A50 and the ligand"],
          category=CATEGORY,
-         arg_types={"expression": ArgType.SELECTION},
+         arg_types={"name": ArgType.NAME, "expression": ArgType.SELECTION},
          notes="Stores the atoms under the name, makes it the current selection and highlights it. "
                "The name can then be used wherever a selection is accepted. "
                + SELECTION_LANGUAGE_NOTE + SELECTION_NOTE)
@@ -144,9 +145,11 @@ def _changed(n: int, target: str) -> str:
     return f"{target} now has {_summary(target)}"
 
 
-@command(r"(?:name|call) (?:this|the|current) selection (?P<name>\S+)$",
+@command(template="name this selection {name}",
+         synonyms={"name": ["call"], "this": ["the", "current"]},
          examples=["name this selection pocket"],
          category=CATEGORY,
+         arg_types={"name": ArgType.NAME},
          notes="Keeps the current selection (for example one picked with Ctrl-click) under a name.")
 def name_selection(name: str) -> str:
     """Give the current selection a name."""
@@ -157,10 +160,11 @@ def name_selection(name: str) -> str:
     return f"Named the selection {name}: {_summary(name)}"
 
 
-@command(r"add (?P<expression>.+) to (?:the )?(?:selection$|(?:selection )?(?P<name>\S+)$)",
+@command(template=["add {expression} to [the] selection",
+                   "add {expression} to [the] [selection] {name}"],
          examples=["add A50 to the selection", "add waters near the ligand to pocket"],
          category=CATEGORY,
-         arg_types={"expression": ArgType.SELECTION, "name": ArgType.SELECTION},
+         arg_types={"expression": ArgType.SELECTION, "name": ArgType.SELECTION_NAME},
          notes="With 'the selection', adds to the current selection. " + SELECTION_NOTE)
 def add_to_selection(expression: str, name: Optional[str] = None) -> str:
     """Add atoms to a selection."""
@@ -170,10 +174,12 @@ def add_to_selection(expression: str, name: Optional[str] = None) -> str:
     return _changed(_require_coot().add_to_selection(target, expression), target)
 
 
-@command(r"(?:remove|take) (?P<expression>.+?) (?:from|out of) (?:the )?(?:selection$|(?:selection )?(?P<name>\S+)$)",
+@command(template=["remove {expression} from [the] selection",
+                   "remove {expression} from [the] [selection] {name}"],
+         synonyms={"remove": ["take"], "from": ["out of"]},
          examples=["remove A50 from the selection", "remove hydrogens from pocket"],
          category=CATEGORY,
-         arg_types={"expression": ArgType.SELECTION, "name": ArgType.SELECTION},
+         arg_types={"expression": ArgType.SELECTION, "name": ArgType.SELECTION_NAME},
          notes="Only changes the selection; the atoms stay in the model. " + SELECTION_NOTE)
 def remove_from_selection(expression: str, name: Optional[str] = None) -> str:
     """Remove atoms from a selection."""
@@ -181,11 +187,12 @@ def remove_from_selection(expression: str, name: Optional[str] = None) -> str:
     return _changed(_require_coot().remove_from_selection(target, expression), target)
 
 
-@command(r"(?:grow|expand|extend) (?:(?:the )?selection|(?P<name>\S+)) by (?P<distance>\d+(?:\.\d+)?) ?"
-         r"(?:Å|a|angstroms?)?$",
+@command(template=["grow [the] selection by {distance}[Å|a|angstrom|angstroms]",
+                   "grow {name} by {distance}[Å|a|angstrom|angstroms]"],
+         synonyms={"grow": ["expand", "extend"]},
          examples=["grow the selection by 3 Å", "grow pocket by 2"],
          category=CATEGORY,
-         arg_types={"name": ArgType.SELECTION},
+         arg_types={"name": ArgType.SELECTION_NAME, "distance": ArgType.NUMBER},
          notes="Adds every residue with an atom within the distance of the selection.")
 def grow_selection(distance: str, name: Optional[str] = None) -> str:
     """Grow a selection by whole residues within a distance."""
@@ -193,20 +200,21 @@ def grow_selection(distance: str, name: Optional[str] = None) -> str:
     return _changed(_require_coot().grow_selection(target, float(distance)), target)
 
 
-@command(r"invert (?:(?:the )?selection|(?P<name>\S+))$",
+@command(template=["invert [the] selection", "invert {name}"],
          examples=["invert the selection", "invert pocket"],
          category=CATEGORY,
-         arg_types={"name": ArgType.SELECTION})
+         arg_types={"name": ArgType.SELECTION_NAME})
 def invert_selection(name: Optional[str] = None) -> str:
     """Select everything that isn't selected, and nothing that is."""
     target = _target(name)
     return _changed(_require_coot().invert_selection(target), target)
 
 
-@command(r"(?:deselect|forget(?: selection)?|clear (?:the )?selection)(?: (?P<name>\S+))?$",
-         examples=["deselect site", "clear the selection"],
+@command(template="deselect [{name}]",
+         synonyms={"deselect": ["forget", "forget selection", "clear selection", "clear the selection"]},
+         examples=["deselect site", "deselect"],
          category=CATEGORY,
-         arg_types={"name": ArgType.SELECTION},
+         arg_types={"name": ArgType.SELECTION_NAME},
          notes="With no name, forgets the current selection. The atoms are not changed.")
 def deselect(name: Optional[str] = None) -> str:
     """Forget a named selection."""
@@ -218,7 +226,7 @@ def deselect(name: Optional[str] = None) -> str:
     return f"Forgot selection {name}"
 
 
-@command(r"clear (?:all )?selections$|clear all selection$",
+@command(template="clear [all] selections",
          examples=["clear selections"],
          category=CATEGORY)
 def clear_selections() -> str:
@@ -227,7 +235,8 @@ def clear_selections() -> str:
     return "Cleared all selections"
 
 
-@command(r"(?:list|show) (?:all )?selections$",
+@command(template="list [all] selections",
+         synonyms={"list": ["show"]},
          examples=["list selections"],
          category=CATEGORY)
 def list_selections() -> str:
@@ -245,7 +254,8 @@ def list_selections() -> str:
     return "\n".join(lines)
 
 
-@command(r"set (?:selection|pick|click) mode(?: to| =)? (?P<mode>atoms?|residues?|chains?)$",
+@command(template="set selection mode [to] {mode=atoms?|residues?|chains?}",
+         synonyms={"selection": ["pick", "click"]},
          examples=["set selection mode residues", "set selection mode atoms"],
          category=CATEGORY,
          arg_types={"mode": ("atoms", "residues", "chains")},
@@ -301,7 +311,7 @@ def _describe(sel: str, label: str) -> str:
     return "\n".join(lines)
 
 
-@command(r"what(?:'s| is) selected\??$",
+@command(template="what's selected",
          examples=["what is selected"],
          category=CATEGORY)
 def what_is_selected() -> str:
@@ -310,8 +320,9 @@ def what_is_selected() -> str:
     return _describe(target, target)
 
 
-@command(r"(?:describe|count|what(?:'s| is) in) (?:selection )?(?P<sel>.+?)\??$",
-         examples=["describe pocket", "what is in pocket", "count waters near the ligand"],
+@command(template="describe [selection] {sel}",
+         synonyms={"describe": ["count", "what's in", "what is in"]},
+         examples=["describe pocket", "describe waters near the ligand"],
          category=CATEGORY,
          arg_types={"sel": ArgType.SELECTION},
          notes=SELECTION_NOTE)
@@ -321,25 +332,35 @@ def describe_selection(sel: str) -> str:
     return _describe(sel, sel)
 
 
-@command(r"(?:zoom (?:to|on)|zoom|centre on|center on|go to|goto|show me) (?:selection )?(?P<sel>.+)",
-         examples=["zoom to pocket", "centre on residues near the ligand"],
-         category=CATEGORY,
+@command(template="go to [selection] {sel}",
+         synonyms={"go to": ["zoom to", "zoom on", "zoom", "centre on", "goto", "show me"]},
+         examples=["go to pocket", "go to the selection", "go to residues near the ligand"],
+         category="Go to",
          arg_types={"sel": ArgType.SELECTION},
          notes=SELECTION_NOTE)
 def zoom_selection(sel: str) -> str:
-    """Centre on a selection and zoom to fit it."""
-    resolve_selection(sel)
+    """Centre on a selection and zoom out until all of it is on screen."""
+    by_model = res_mod.residues(sel)
     c = _require_coot()
     x, y, z, extent = c.selection_centre_and_extent_py(sel)
+    if res_mod.count(by_model) == 1:
+        (imol, [(chain, resno, ins)]), = by_model.items()
+        c.set_go_to_atom_molecule(imol)
+        c.set_go_to_atom_from_res_spec_py([chain, resno, ins])
+        focus.show_residue(imol, chain, resno, ins)
+        if c.count_atoms_in_selection(sel) == 1:
+            c.set_rotation_centre(x, y, z)
+        c.graphics_draw()
+        return f"Centred on {res_mod.name((chain, resno, ins))} of model {imol}"
     c.set_rotation_centre(x, y, z)
     c.set_zoom(focus.zoom_for_extent(extent, focus.PADDING_SPAN))
     c.graphics_draw()
     return f"Centred on {sel}"
 
 
-@command(r"colou?r (?:selection )?(?P<sel>.+) (?P<colour>[A-Za-z]+)$",
+@command(template="colour [selection] {sel} {colour}",
          examples=["colour pocket red", "colour chain B side chains orange"],
-         category=CATEGORY,
+         category="Look",
          arg_types={"sel": ArgType.SELECTION, "colour": ArgType.COLOUR},
          notes="Switches the model to user-defined colours. " + SELECTION_NOTE)
 def colour_selection(sel: str, colour: str) -> str:
@@ -357,23 +378,16 @@ def colour_selection(sel: str, colour: str) -> str:
     return f"Coloured {sel} {colour}"
 
 
-_STYLE = r"sticks|ball and stick|ball-and-stick|ribbons?|cartoons?|surface"
-
-
-@command(r"show (?P<sel>.+?) as (?:a )?(?P<style>" + _STYLE + r")$|"
-         r"show (?P<style2>" + _STYLE + r") (?:for |of |on )?(?P<sel2>.+)",
+@command(template="show {sel} as [a] {style=sticks|ball-and-stick|ball and stick|ribbon|surface}",
          examples=["show the ligand as sticks", "show chain A as ribbon", "show pocket as a surface"],
-         category=CATEGORY,
-         arg_types={"sel": ArgType.SELECTION, "style": ("sticks", "ribbon", "surface", "ball and stick")},
+         category="Look",
+         arg_types={"sel": ArgType.SELECTION, "style": ("sticks", "ribbon", "surface", "ball-and-stick")},
          notes=SELECTION_NOTE)
-def show_representation(sel: Optional[str] = None, style: Optional[str] = None,
-                        style2: Optional[str] = None, sel2: Optional[str] = None) -> str:
+def show_representation(sel: str, style: str) -> str:
     """Draw a selection as sticks, ball and stick, ribbon or surface."""
-    sel = sel or sel2
-    style = (style or style2).replace("-", " ")
+    style = style.replace("-", " ")
     resolve_selection(sel)
     c = _require_coot()
-    style = style.rstrip("s") if style.endswith(("ribbons", "cartoons")) else style
     for imol, cids in _cids(sel).items():
         for cid in cids:
             if style in _STICK_STYLES:
@@ -384,9 +398,9 @@ def show_representation(sel: Optional[str] = None, style: Optional[str] = None,
     return f"Showing {style} for {sel}"
 
 
-@command(r"hide (?:selection )?(?P<sel>.+)",
+@command(template="hide [selection] {sel}",
          examples=["hide waters", "hide hydrogens in chain A"],
-         category=CATEGORY,
+         category="Look",
          arg_types={"sel": ArgType.SELECTION},
          notes="Stops drawing the selected atoms; 'show' with the same selection brings back "
                "every hidden atom of those models. " + SELECTION_NOTE)
@@ -400,9 +414,9 @@ def hide_selection(sel: str) -> str:
     return f"Hid {sel}"
 
 
-@command(r"show (?:selection )?(?P<sel>.+)",
+@command(template="show [selection] {sel}",
          examples=["show hydrogens"],
-         category=CATEGORY,
+         category="Look",
          arg_types={"sel": ArgType.SELECTION},
          notes="Draws again every hidden atom of the models in the selection. " + SELECTION_NOTE)
 def show_selection(sel: str) -> str:
@@ -416,51 +430,10 @@ def show_selection(sel: str) -> str:
     return "Showing all atoms of " + ", ".join(f"model {imol}" for imol in models)
 
 
-def _refine_or_regularize(sel: str, refine: bool) -> str:
-    resolve_selection(sel)
-    c = _require_coot()
-    if refine and c.imol_refinement_map() < 0:
-        raise CommandError("no map set for refinement - open a map first")
-    replacement_state = c.refinement_immediate_replacement_state()
-    c.set_refinement_immediate_replacement(1)
-    n = 0
-    try:
-        for imol, specs in _residue_specs(sel).items():
-            if refine:
-                c.refine_residues_py(imol, specs)
-            else:
-                c.regularize_residues_py(imol, specs)
-            c.accept_regularizement()
-            n += len(specs)
-    finally:
-        if replacement_state == 0:
-            c.set_refinement_immediate_replacement(0)
-    return f"{'Refined' if refine else 'Regularized'} {_plural(n, 'residue')} in {sel}"
-
-
-@command(r"(?:real space refine|refine) (?:selection )?(?P<sel>.+)",
-         examples=["refine pocket", "refine Ramachandran outliers near the ligand"],
-         category=CATEGORY,
-         arg_types={"sel": ArgType.SELECTION},
-         notes="Refines every residue with an atom in the selection. " + SELECTION_NOTE)
-def refine_selection(sel: str) -> str:
-    """Real-space refine the residues of a selection."""
-    return _refine_or_regularize(sel, True)
-
-
-@command(r"(?:regularize|regularise) (?:selection )?(?P<sel>.+)",
-         examples=["regularize pocket"],
-         category=CATEGORY,
-         arg_types={"sel": ArgType.SELECTION},
-         notes="Regularizes every residue with an atom in the selection. " + SELECTION_NOTE)
-def regularize_selection(sel: str) -> str:
-    """Regularize the residues of a selection."""
-    return _refine_or_regularize(sel, False)
-
-
-@command(r"(?:delete|remove) (?:selection )?(?P<sel>.+)",
+@command(template="delete [selection] {sel}",
+         synonyms={"delete": ["remove"]},
          examples=["delete pocket", "delete waters within 2 Å of the ligand"],
-         category=CATEGORY,
+         category="Build & edit",
          arg_types={"sel": ArgType.SELECTION},
          notes="Deletes the selected atoms from the model (undo brings them back); whole residues "
                "are deleted as residues. Use 'deselect' to forget a selection instead. "
@@ -491,9 +464,10 @@ def delete_selection(sel: str) -> str:
     return f"Deleted {_plural(n_atoms, 'atom')} in {sel} (undo to restore)"
 
 
-@command(r"(?:copy|extract) (?:selection )?(?P<sel>.+?) (?:to|into|as) (?:a )?new (?:model|molecule)$",
+@command(template="copy [selection] {sel} to|into [a] new model",
+         synonyms={"copy": ["extract"], "to": ["as"], "model": ["molecule"]},
          examples=["copy pocket to a new model"],
-         category=CATEGORY,
+         category="Files & models",
          arg_types={"sel": ArgType.SELECTION},
          notes=SELECTION_NOTE)
 def copy_selection(sel: str) -> str:
@@ -504,9 +478,10 @@ def copy_selection(sel: str) -> str:
     return "Copied " + sel + " to " + ", ".join(f"model {imol}" for imol in made if imol >= 0)
 
 
-@command(r"(?:save|write) (?P<sel>.+?) (?:as|to) (?P<path>\S+\.(?:pdb|ent|cif|mmcif))$",
+@command(template=r"save {sel} as|to {path=\S+\.(?:pdb|ent|cif|mmcif)}",
+         synonyms={"save": ["write"]},
          examples=["save pocket as pocket.pdb", "save chain A side chains to sidechains.cif"],
-         category=CATEGORY,
+         category="Files & models",
          arg_types={"sel": ArgType.SELECTION, "path": ArgType.PATH},
          notes="Writes PDB or mmCIF by the file extension. The selection must be in one model. "
                + SELECTION_NOTE)

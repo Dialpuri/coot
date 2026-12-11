@@ -21,8 +21,7 @@ from __future__ import annotations
 from typing import Optional
 
 from coot_commands.registry import command
-from coot_commands.types import (RES_SPEC, parse_res, residue_ref_model,
-                                 ArgType, ACTIVE_MODEL_NOTE)
+from coot_commands.types import ArgType
 
 try:
     import coot
@@ -30,43 +29,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Navigation"
-
-
-@command(r"(?:go to|centre on|center on|goto) "
-         r"(?:model (?P<model>\S+) )?"
-         r"(?:residue |res )?" + RES_SPEC + "$",
-         examples=["go to A 45", "centre on A/45", "go to model 0 B 12",
-                   "go to A45", "go to //A/45/CB", "go to /0/A/45"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Centres on the given chain/residue, picking a sensible atom "
-               "(CA for protein, P/C1' for nucleotides, and so on) so it "
-               "works for waters, ligands and nucleic acids too. Name an "
-               "atom (A/45/CB, //A/45/CB) to centre on that atom instead. "
-               + ACTIVE_MODEL_NOTE)
-def go_to_residue(res: str, model: Optional[str] = None) -> str:
-    """Centre the view on a chain/residue."""
-    ref = parse_res(res)
-    imol = residue_ref_model(ref, model)
-    chain_id, resno = ref.chain, ref.resno
-    where = f"{chain_id}/{resno}" + (f"/{ref.atom}" if ref.atom else "")
-    if coot is not None:
-        # This command names a residue directly rather than going through
-        # resolve_residue, so it asks for the zoom itself.
-        from coot_commands.focus import follow_residue
-        coot.set_go_to_atom_molecule(imol)
-        if ref.atom:
-            # follow_residue centres on the residue, so zoom first and then
-            # centre on the atom.
-            follow_residue(imol, chain_id, resno)
-            if coot.set_go_to_atom_chain_residue_atom_name(chain_id, resno, ref.atom) <= 0:
-                return f"No atom {where} in model {imol}"
-        else:
-            if coot.set_go_to_atom_from_res_spec_py([chain_id, resno, ""]) <= 0:
-                return f"No residue {where} in model {imol}"
-            follow_residue(imol, chain_id, resno)
-    return f"Centred on {where} of model {imol}"
+CATEGORY = "Go to"
 
 
 def _step_residue(direction: str) -> str:
@@ -91,8 +54,9 @@ def _step_residue(direction: str) -> str:
     return f"Centred on {n_chain}/{n_resno} of model {imol}"
 
 
-@command(r"(?:go to |goto )?(?:next|forward)(?: residue| res)?$",
-         examples=["next residue", "next", "forward residue"],
+@command(template="[go to] next [residue]",
+         synonyms={"next": ["forward"], "residue": ["res"], "go to": ["goto"]},
+         examples=["next residue", "next"],
          category=CATEGORY,
          notes="Centres on the next residue after the active one (like the "
                "space bar). The active residue is the one at the centre of "
@@ -102,8 +66,9 @@ def next_residue(**_: Optional[str]) -> str:
     return _step_residue("next")
 
 
-@command(r"(?:go to |goto )?(?:previous|prev|back)(?: residue| res)?$",
-         examples=["previous residue", "prev", "back residue"],
+@command(template="[go to] previous [residue]",
+         synonyms={"previous": ["prev", "back"], "residue": ["res"], "go to": ["goto"]},
+         examples=["previous residue", "previous"],
          category=CATEGORY,
          notes="Centres on the residue before the active one (like "
                "shift-space). The active residue is the one at the centre of "
@@ -113,8 +78,9 @@ def previous_residue(**_: Optional[str]) -> str:
     return _step_residue("previous")
 
 
-@command(r"centre at (?P<x>-?[\d.]+) (?P<y>-?[\d.]+) (?P<z>-?[\d.]+)",
+@command(template="centre at {x} {y} {z}",
          examples=["centre at 12.0 4.5 -3.2"],
+         arg_types={"x": ArgType.NUMBER, "y": ArgType.NUMBER, "z": ArgType.NUMBER},
          category=CATEGORY,
          notes="Centres the view on the given orthogonal coordinates.")
 def centre_at_xyz(x: str, y: str, z: str) -> str:

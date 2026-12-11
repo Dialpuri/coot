@@ -45,6 +45,9 @@ _ARG_DESCRIPTIONS = {
                        "atoms, e.g. \"residues near the ligand\", \"chain A side chains\", "
                        "\"A45 and A50\", \"waters within 3.5 Å of A45\", "
                        "\"Ramachandran outliers in chain B\", \"residues with B-factor above 60\".",
+    ArgType.SELECTION_NAME: "The name of a selection made earlier, e.g. \"pocket\".",
+    ArgType.NAME: "A new name: one word, not a keyword and not like a residue (A45).",
+    ArgType.NUMBER: "A number, e.g. \"3\" or \"2.5\".",
 }
 
 # The fallback the shared resolvers apply when the model omits an optional

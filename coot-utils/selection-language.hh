@@ -63,7 +63,8 @@ namespace coot {
          std::string current_selection;
          int active_imol;
          mmdb::Residue *active_residue;
-         context_t() : active_imol(-1), active_residue(nullptr) {}
+         bool use_synonyms;
+         context_t() : active_imol(-1), active_residue(nullptr), use_synonyms(false) {}
       };
 
       class result_t {
@@ -79,6 +80,9 @@ namespace coot {
       result_t select(const std::string &expression, const context_t &context);
 
       bool is_valid_name(const std::string &name);
+
+      // Words and phrases accepted only when context_t::use_synonyms is set.
+      const std::set<std::string> &synonyms();
 
       std::vector<std::string> mask_to_cids(mmdb::PPAtom atoms, int n_atoms, const std::vector<bool> &mask);
 

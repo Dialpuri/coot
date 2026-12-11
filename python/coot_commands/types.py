@@ -71,6 +71,20 @@ def as_float(value: Optional[str], what: str = "value") -> float:
 
 
 ACTIVE_MODEL_NOTE = "With no model number, acts on the active model."
+
+# Refining more residues than this at once asks for "confirm" first: each
+# residue is its own undo step, so a large refinement is hard to take back.
+LARGE_REFINEMENT = 50
+CONFIRM_NOTE = (f"More than {LARGE_REFINEMENT} residues at once asks you to add 'confirm' "
+                "to the end of the command first.")
+
+
+def ask_to_confirm(n_residues: int, what: str, command: str, confirm: Optional[str]) -> Optional[str]:
+    """The question to ask before acting on *n_residues*, or None to go ahead."""
+    if confirm or n_residues <= LARGE_REFINEMENT:
+        return None
+    return (f"This would {what} in one go. "
+            f"Type '{command} confirm' to go ahead.")
 ACTIVE_MAP_NOTE = "With no map number, acts on the active map."
 ACTIVE_RESIDUE_NOTE = ("With no residue named, acts on the active residue "
                        "(the one at the centre of the screen).")
@@ -261,7 +275,7 @@ def resolve_selection(text: str) -> str:
         error = c.selection_last_error()
         if error == "nothing is selected":
             raise CommandError("Nothing is selected")
-        raise NoMatch(f"not a selection: {error}")
+        raise NoMatch(f"Couldn't select '{text}': {error}")
     if n == 0:
         raise CommandError(f"'{text}' selects no atoms")
     return text
@@ -424,6 +438,24 @@ class ArgType(enum.Enum):
     PATH = "path"
     RESIDUE = "residue"
     SELECTION = "selection"
+    SELECTION_NAME = "selection name"
+    NAME = "name"
+    NUMBER = "number"
+
+    @property
+    def pattern(self) -> str:
+        """The regex a template slot of this type matches."""
+        if self is ArgType.SELECTION:
+            return r".+?"
+        if self is ArgType.NUMBER:
+            return r"-?\d+(?:\.\d+)?"
+        if self is ArgType.RESIDUE:
+            return _CID + r"|" + _SHORT_RES
+        if self is ArgType.COLOUR:
+            return r"[A-Za-z]+(?: [A-Za-z]+)?"
+        if self is ArgType.PATH:
+            return r"\S+"
+        return r"\S+?"
 
     def candidates(self) -> List[str]:
         """Return the current completion candidates for this type."""
@@ -433,7 +465,7 @@ class ArgType(enum.Enum):
             return loaded_maps()
         if self is ArgType.COLOUR:
             return colour_names()
-        if self is ArgType.SELECTION:
+        if self is ArgType.SELECTION or self is ArgType.SELECTION_NAME:
             return selection_names()
         # Returning [] here also makes the matcher treat a typed path as a
         # free-form value it need not verify.

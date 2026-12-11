@@ -22,7 +22,7 @@ from typing import Optional
 
 from coot_commands.registry import command
 from coot_commands.types import (resolve_model, resolve_map, as_float, as_int,
-                                 first_present, first_difference_map, ArgType,
+                                 first_difference_map, loaded_maps, ArgType,
                                  CommandError, ACTIVE_MODEL_NOTE, ACTIVE_MAP_NOTE)
 
 try:
@@ -31,11 +31,13 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Validation"
+CATEGORY = "Check"
 
 # Coordinates of the blobs found by the most recent "find blobs" command,
 # largest first; index 0 is blob 1.
 _last_blobs: list[tuple[float, float, float]] = []
+_last_blob_volumes: list[float] = []
+_blobs_searched = False
 
 # The clashes found by the most recent "check clashes", largest first, as
 # (model, atom-1 spec, atom-2 spec).
@@ -87,11 +89,45 @@ def _remember_clashes(imol: int, overlaps: list) -> None:
     ``check_clashes``: the overlap calculation is the most expensive thing in
     this module.
     """
-    global _last_clashes
-    _last_clashes = [(imol, o.get("atom-1-spec"), o.get("atom-2-spec"))
-                     for o in sorted(overlaps,
-                                     key=lambda o: o.get("overlap-volume", 0),
-                                     reverse=True)]
+    global _last_clashes, _last_clash_labels
+    worst_first = sorted(overlaps, key=lambda o: o.get("overlap-volume", 0), reverse=True)
+    _last_clashes = [(imol, o.get("atom-1-spec"), o.get("atom-2-spec")) for o in worst_first]
+    _last_clash_labels = [_clash_detail([o], 1) for o in worst_first]
+
+
+_last_clash_labels: list[str] = []
+
+
+class _Numbered:
+    """Tab completion for 'go to blob N' / 'go to clash N': the numbers found last time."""
+
+    def __init__(self, labels, missing, none_found: str = ""):
+        self._labels = labels
+        self.missing = missing
+        self.none_found = none_found
+
+    def candidates(self) -> list[str]:
+        return [str(i) for i in range(1, len(self._labels()) + 1)]
+
+    def label(self, value: str) -> str:
+        labels = self._labels()
+        i = int(value)
+        return f"{value} ({labels[i - 1]})" if 1 <= i <= len(labels) else value
+
+    def describe(self) -> str:
+        n = len(self._labels())
+        if n:
+            return f"a number from 1 to {n}"
+        missing = self.missing() if callable(self.missing) else self.missing
+        return missing or self.none_found
+
+
+BLOB_NUMBER = _Numbered(
+    lambda: [f"{v:.1f} A^3 at ({x:.1f}, {y:.1f}, {z:.1f})"
+             for (x, y, z), v in zip(_last_blobs, _last_blob_volumes)],
+    lambda: "a blob number - run 'find blobs' first" if not _blobs_searched else "",
+    "a blob, but the last 'find blobs' found none - try a lower cut-off, e.g. 'find blobs above 2 sigma'")
+CLASH_NUMBER = _Numbered(lambda: _last_clash_labels, "a clash number - run 'check clashes' first")
 
 
 _GO_TO_CLASH_HINT = "Use 'go to clash 1' to look at the worst one"
@@ -137,19 +173,17 @@ def _chiral_detail(chirals: list, n: int) -> str:
     return ", ".join(format_atom_spec(spec) for spec in chirals[:n])
 
 
-@command(r"validate anomalies(?: (?:of |in |for )?model (?P<model>\S+))?|"
-         r"(?:validate|check|find) (?:outliers|anomalies)"
-         r"(?: (?:of |in |for )?model (?P<model2>\S+))?",
-         examples=["validate anomalies", "find outliers"],
+@command(template="validate anomalies [[of|in|for] model {model}]",
+         synonyms={"validate": ["check", "find"], "anomalies": ["outliers"]},
+         examples=["validate anomalies", "validate anomalies of model 1"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "model2": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL},
          notes="Summarises geometry outliers - Ramachandran improbables, "
                "atom overlaps (clashes), C-beta deviations and chiral volume "
                "errors - as text. " + ACTIVE_MODEL_NOTE)
-def validate_anomalies(model: Optional[str] = None,
-                       model2: Optional[str] = None) -> str:
+def validate_anomalies(model: Optional[str] = None) -> str:
     """Summarise model outliers (Ramachandran, clashes, C-beta, chirals)."""
-    imol = resolve_model(first_present(model, model2))
+    imol = resolve_model(model)
     if coot is None:
         return f"Validated model {imol}"
 
@@ -184,63 +218,73 @@ def validate_anomalies(model: Optional[str] = None,
     return " ".join(parts)
 
 
-@command(r"(?:validate|check|find|list) (?:unmodell?ed |unbuilt |missing )?blobs"
-         r"(?: (?:of |in |for )?model (?P<model>\S+))?"
-         r"(?: (?:against |using |with |in )?map (?P<map>\S+))?"
-         r"(?: (?:above |over |at )(?P<sigma>[\d.]+)\s*(?:sigma|rmsd)?)?",
-         examples=["find blobs", "check unmodelled blobs",
-                   "find blobs above 2 sigma"],
+def _coot_blob_cut_off() -> float:
+    try:
+        return float(coot.get_text_for_find_waters_sigma_cut_off())
+    except Exception:
+        return 1.4
+
+
+@command(template=["find [unmodelled] blobs [[of|in|for] model {model}] [(in|using|on) map {map}] "
+                  "[above {sigma}[sigma]]",
+                  "find [unmodelled] blobs [[of|in|for] model {model}] above {sigma}[sigma] "
+                  "(in|using|on) map {map}"],
+         synonyms={"find": ["validate", "check", "list"],
+                   "unmodelled": ["unbuilt", "missing"],
+                   "above": ["over", "at"],
+                   "sigma": ["rmsd"]},
+         examples=["find blobs", "find unmodelled blobs", "find blobs above 3 sigma",
+                   "find blobs in map 2 above 3 sigma", "find blobs above 3 sigma in map 2"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "map": ArgType.MAP},
+         arg_types={"model": ArgType.MODEL, "map": ArgType.MAP, "sigma": ArgType.NUMBER},
          notes="Lists peaks of density not accounted for by the model - "
                "candidate sites for waters, ligands or unbuilt residues. "
                "The search masks out density within 1.9 A of the model and "
-               "finds the peaks left over, so it belongs on a difference "
-               "(mFo-DFc) map: by default it uses the loaded difference map "
-               "at a 3.0 sigma cut-off. On a 2mFo-DFc map almost everything "
-               "is above a low cut-off, so blobs would appear all over - name "
-               "a map with 'using map N' only if you mean to. Add e.g. "
-               "'above 2 sigma' to change the threshold.")
+               "finds the peaks left over. Defaults match Coot's Find Blobs "
+               "dialog: the first loaded map, at Coot's find-waters cut-off "
+               "(1.4 sigma unless changed). Name another map with 'in map N' "
+               "(e.g. the difference map) or a threshold with 'above 3 sigma'.")
 def validate_unmodelled_blobs(model: Optional[str] = None,
                               map: Optional[str] = None,
                               sigma: Optional[str] = None) -> str:
     """Summarise unmodelled density blobs (candidate build sites)."""
     imol = resolve_model(model)
-    cut_off = as_float(sigma, "sigma cut-off") if sigma is not None else 3.0
     if coot is None:
         return f"Validated model {imol}"
-
-    warning = ""
+    cut_off = as_float(sigma, "sigma cut-off") if sigma is not None else _coot_blob_cut_off()
+    maps = loaded_maps()
     if map is not None:
         imol_map = resolve_map(map)
+    elif maps:
+        imol_map = int(maps[0])
     else:
-        imol_map = first_difference_map()
-        if imol_map is None:
-            imol_map = resolve_map(None)
-            warning = (" (no difference map loaded, so this used the active "
-                       "map, where blobs are unreliable)")
+        imol_map = resolve_map(None)
 
     blobs = _as_list(coot.find_blobs_py(imol, imol_map, cut_off))
-    global _last_blobs
+    global _last_blobs, _last_blob_volumes, _blobs_searched
+    _blobs_searched = True
     if not blobs:
-        _last_blobs = []
+        _last_blobs, _last_blob_volumes = [], []
         return (f"No unmodelled blobs found in model {imol} on map {imol_map} "
-                f"above {cut_off:g} sigma{warning}")
+                f"above {cut_off:g} sigma")
 
     # find_blobs_py returns [[x, y, z], volume] pairs.
     blobs.sort(key=lambda b: b[1], reverse=True)
     _last_blobs = [(b[0][0], b[0][1], b[0][2]) for b in blobs]
+    _last_blob_volumes = [b[1] for b in blobs]
     worst = "; ".join(
         f"blob {i} at ({b[0][0]:.1f}, {b[0][1]:.1f}, {b[0][2]:.1f}) "
         f"vol {b[1]:.1f}"
         for i, b in enumerate(blobs[:3], start=1))
     return (f"Model {imol}: {len(blobs)} unmodelled blob(s) on map {imol_map} "
-            f"above {cut_off:g} sigma{warning}. Largest: {worst}")
+            f"above {cut_off:g} sigma. Largest: {worst}")
 
 
-@command(r"(?:go to|centre on|center on|goto) blob (?P<n>\d+)",
-         examples=["go to blob 1", "centre on blob 2"],
-         category=CATEGORY,
+@command(template="go to blob {n=\\d+}",
+         synonyms={"go to": ["centre on", "goto"]},
+         examples=["go to blob 1"],
+         category="Go to",
+         arg_types={"n": BLOB_NUMBER},
          notes="Centres the view on one of the blobs from the most recent "
                "'find blobs' command, numbered from 1 (largest first). Run "
                "'find blobs' first to populate the list.")
@@ -259,14 +303,12 @@ def go_to_blob(n: str) -> str:
     return f"Centred on blob {index} at ({x:.1f}, {y:.1f}, {z:.1f})"
 
 
-# Two spellings of the capture group let a pattern offer it on both sides of an
-# alternation without clashing on the group name.
-_MODEL = r"(?: (?:of |in |for )?model (?P<model>\S+))?"
-_MODEL2 = r"(?: (?:of |in |for )?model (?P<model2>\S+))?"
+_CHECK = ["validate", "list", "show"]
 
 
-@command(r"(?:(?:check|validate|list|show) )?ramachandran(?: outliers)?" + _MODEL,
-         examples=["check ramachandran", "ramachandran outliers"],
+@command(template="[check] ramachandran [outliers] [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK},
+         examples=["check ramachandran", "check ramachandran outliers"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Lists residues in improbable regions of the Ramachandran plot "
@@ -284,8 +326,9 @@ def check_ramachandran(model: Optional[str] = None) -> str:
     return f"Model {imol}: {len(rama)} Ramachandran outlier(s). Worst: {detail}"
 
 
-@command(r"(?:(?:check|validate|list|show) )?rotamers?(?: outliers)?" + _MODEL,
-         examples=["check rotamers", "rotamer outliers"],
+@command(template="[check] rotamer|rotamers [outliers] [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK},
+         examples=["check rotamers", "check rotamer outliers"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Reports the least probable side-chain rotamers (low "
@@ -310,9 +353,9 @@ def check_rotamers(model: Optional[str] = None) -> str:
             f"Least probable: {detail}")
 
 
-@command(r"(?:(?:check|validate|list|show|find) )?"
-         r"(?:clashes|atom overlaps|overlaps)" + _MODEL,
-         examples=["check clashes", "atom overlaps"],
+@command(template="[check] clashes [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK + ["find"], "clashes": ["atom overlaps", "overlaps"]},
+         examples=["check clashes", "check clashes of model 1"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Lists atom overlaps (steric clashes) with a clash volume "
@@ -331,9 +374,11 @@ def check_clashes(model: Optional[str] = None) -> str:
             f"{_clash_detail(overlaps, 5)}. {_GO_TO_CLASH_HINT}")
 
 
-@command(r"(?:go to|centre on|center on|goto|zoom to) clash (?P<n>\d+)",
-         examples=["go to clash 1", "centre on clash 2"],
-         category=CATEGORY,
+@command(template="go to clash {n=\\d+}",
+         synonyms={"go to": ["centre on", "goto", "zoom to"]},
+         examples=["go to clash 1"],
+         category="Go to",
+         arg_types={"n": CLASH_NUMBER},
          notes="Frames one of the clashes found by the most recent 'check "
                "clashes' OR 'validate anomalies', numbered from 1 (largest "
                "first). Unlike going to a residue, this fits BOTH clashing "
@@ -360,8 +405,9 @@ def go_to_clash(n: str) -> str:
     return f"Framed clash {index}: {pair}"
 
 
-@command(r"(?:(?:check|validate|list|show|find) )?cis[- ]?peptides?" + _MODEL,
-         examples=["check cis peptides", "cis peptides"],
+@command(template="[check] (cis peptide|cis peptides) [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK + ["find"]},
+         examples=["check cis peptides", "check cis peptides of model 1"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Counts cis peptide bonds. Cis peptides before proline are "
@@ -381,9 +427,9 @@ def check_cis_peptides(model: Optional[str] = None) -> str:
     return f"Model {imol}: {len(cis)} cis peptide(s)"
 
 
-@command(r"(?:(?:check|validate|list|show) )?"
-         r"(?:non[- ]?standard|unusual) residues?" + _MODEL,
-         examples=["check non-standard residues", "non-standard residues"],
+@command(template="[check] non-standard residue|residues [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK, "non-standard": ["unusual"]},
+         examples=["check non-standard residues", "check non-standard residues of model 1"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Lists residue types that are not standard amino acids or "
@@ -405,8 +451,9 @@ def check_non_standard_residues(model: Optional[str] = None) -> str:
             f"{', '.join(unique)}")
 
 
-@command(r"(?:(?:check|validate|list|show|find) )?missing atoms?" + _MODEL,
-         examples=["check missing atoms", "missing atoms"],
+@command(template="[check] missing atom|atoms [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK + ["find"]},
+         examples=["check missing atoms", "check missing atoms of model 1"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Lists residues that are missing modelled atoms. "
@@ -430,18 +477,18 @@ def check_missing_atoms(model: Optional[str] = None) -> str:
             f"{shown}{more}")
 
 
-@command(r"(?:(?:check|validate|list|show) )?highly[- ]?coordinated waters?"
-         + _MODEL + r"|(?:check|validate|list|show) waters?" + _MODEL2,
-         examples=["check waters", "highly coordinated waters"],
+@command(template=["[check] (highly coordinated) water|waters [[of|in|for] model {model}]",
+                   "check water|waters [[of|in|for] model {model}]"],
+         synonyms={"check": _CHECK},
+         examples=["check waters", "check highly coordinated waters"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "model2": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL},
          notes="Lists waters with an unusually high number of close contacts "
                "(coordination number 5 or more within 3.2 A), which may be "
                "misassigned ions. " + ACTIVE_MODEL_NOTE)
-def check_waters(model: Optional[str] = None,
-                 model2: Optional[str] = None) -> str:
+def check_waters(model: Optional[str] = None) -> str:
     """List highly-coordinated waters (possible ions) in a model."""
-    imol = resolve_model(first_present(model, model2))
+    imol = resolve_model(model)
     if coot is None:
         return f"Checked waters for model {imol}"
     try:
@@ -454,18 +501,17 @@ def check_waters(model: Optional[str] = None,
             f"(possible ions)")
 
 
-@command(r"(?:open|show|display) validation(?: overlay| panel| graphs?)?"
-         + _MODEL + r"|validation(?: overlay| panel| graphs?)" + _MODEL2,
-         examples=["open validation", "validation overlay"],
+@command(template="open validation [overlay] [[of|in|for] model {model}]",
+         synonyms={"open": ["show", "display"], "overlay": ["panel", "graph", "graphs"]},
+         examples=["open validation", "open validation overlay"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "model2": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL},
          notes="Opens Coot's interactive validation overlay (Ramachandran, "
                "rotamers, density fit and more) for a model against the "
                "active map. " + ACTIVE_MODEL_NOTE + " " + ACTIVE_MAP_NOTE)
-def open_validation(model: Optional[str] = None,
-                    model2: Optional[str] = None) -> str:
+def open_validation(model: Optional[str] = None) -> str:
     """Open the interactive validation overlay for a model."""
-    imol = resolve_model(first_present(model, model2))
+    imol = resolve_model(model)
     if coot is None:
         return f"Opened validation overlay for model {imol}"
     imol_map = resolve_map(None)
@@ -473,11 +519,12 @@ def open_validation(model: Optional[str] = None,
     return f"Opened validation overlay for model {imol} against map {imol_map}"
 
 
-@command(r"(?:(?:show|find|generate|check) )?difference map peaks"
-         r"(?: (?:above|over|at) (?P<sigma>[\d.]+)\s*(?:sigma|rmsd)?)?" + _MODEL,
+@command(template="[show] difference map peaks [above {sigma}[sigma]] [[of|in|for] model {model}]",
+         synonyms={"show": ["find", "generate", "check"], "above": ["over", "at"],
+                   "sigma": ["rmsd"]},
          examples=["difference map peaks", "difference map peaks above 4 sigma"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL, "sigma": ArgType.NUMBER},
          notes="Marks peaks in the Fo-Fc difference map - candidate sites for "
                "missing atoms, waters or ligands, and for parts of the model "
                "in wrong density. Uses a 4 sigma cut-off by default. "
@@ -500,10 +547,10 @@ def show_difference_map_peaks(model: Optional[str] = None,
             f"{imol_diff} above {level:g} sigma")
 
 
-@command(r"(?:(?:check|validate|show|find) )?"
-         r"(?:gln[/ ]?(?:and )?asn|glutamine and asparagine)"
-         r"(?: (?:b[- ]?factor )?outliers)?" + _MODEL,
-         examples=["check gln and asn", "gln asn outliers"],
+@command(template="[check] gln and asn [outliers] [[of|in|for] model {model}]",
+         synonyms={"check": _CHECK + ["find"],
+                   "gln and asn": ["gln asn", "gln/asn", "glutamine and asparagine"]},
+         examples=["check gln and asn", "check gln and asn outliers"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
          notes="Opens the Gln/Asn B-factor outlier analysis, flagging "

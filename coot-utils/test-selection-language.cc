@@ -24,6 +24,7 @@
  *
  */
 
+#include <cctype>
 #include <iostream>
 #include <set>
 
@@ -122,6 +123,33 @@ namespace {
       return m;
    }
 
+   molecule_t make_alt_conf_molecule() {
+      molecule_t m;
+      m.mol = new mmdb::Manager;
+      mmdb::Model *model = new mmdb::Model;
+      m.mol->AddModel(model);
+      mmdb::Chain *chain_c = new mmdb::Chain;
+      chain_c->SetChainID("C");
+      model->AddChain(chain_c);
+      mmdb::Residue *residue = add_residue(chain_c, "SER", 1, {{" N  ", "N", 0.0f, 0.0f, 0.0f},
+                                                               {" CA ", "C", 1.0f, 0.0f, 0.0f}}, false);
+      for (const char *alt : {"A", "B"})
+         for (const atom_def_t &def : std::vector<atom_def_t>{{" CB ", "C", 1.0f, -1.5f, 0.0f}, {" OG ", "O", 1.0f, -3.0f, 0.0f}}) {
+            mmdb::Atom *at = new mmdb::Atom;
+            at->SetAtomName(def.name);
+            at->SetElementName(def.element);
+            at->SetCoordinates(def.x, def.y, def.z, 0.5f, 20.0f);
+            strcpy(at->altLoc, alt);
+            residue->AddAtom(at);
+         }
+      m.mol->FinishStructEdit();
+      int selhnd = m.mol->NewSelection();
+      m.mol->SelectAtoms(selhnd, 0, "*", mmdb::ANY_RES, "*", mmdb::ANY_RES, "*", "*", "*", "*", "*");
+      m.mol->GetSelIndex(selhnd, m.atoms, m.n_atoms);
+      m.gly = nullptr;
+      return m;
+   }
+
 }
 
 int main(int argc, char **argv) {
@@ -143,8 +171,37 @@ int main(int argc, char **argv) {
       return true;
    };
 
-   auto count = [&context] (const std::string &expression) {
-      coot::selection::result_t r = coot::selection::select(expression, context);
+   auto stopped_at_synonym = [] (const std::string &expression, int position) {
+      if (position < 0 || position >= static_cast<int>(expression.size())) return false;
+      std::vector<std::string> words;
+      std::string word;
+      for (char c : expression.substr(position) + " ") {
+         if (std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-') {
+            word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+         } else {
+            if (!word.empty()) words.push_back(word);
+            word.clear();
+            if (c != ' ') break;
+         }
+      }
+      std::string phrase;
+      for (std::size_t n = 0; n < 3 && n < words.size(); n++) {
+         phrase += (n ? " " : "") + words[n];
+         if (coot::selection::synonyms().count(phrase)) return true;
+      }
+      return false;
+   };
+
+   auto select_checked = [&stopped_at_synonym] (const std::string &expression, const coot::selection::context_t &ctx) {
+      coot::selection::result_t r = coot::selection::select(expression, ctx);
+      if (r.success || !stopped_at_synonym(expression, r.error_position)) return r;
+      coot::selection::context_t with_synonyms = ctx;
+      with_synonyms.use_synonyms = true;
+      return coot::selection::select(expression, with_synonyms);
+   };
+
+   auto count = [&context, &select_checked] (const std::string &expression) {
+      coot::selection::result_t r = select_checked(expression, context);
       if (!r.success) {
          std::cout << "  '" << expression << "' failed: " << r.error_message << std::endl;
          return -1;
@@ -166,7 +223,7 @@ int main(int argc, char **argv) {
    std::vector<std::pair<std::string, int> > expected_counts = {
       {"everything", 26}, {"nothing", 0}, {"all", 26}, {"none", 0},
       {"chain A", 19}, {"chain a", 19}, {"chain W", 2}, {"chains A and W", 21}, {"chain A, W", 21},
-      {"chain A and chain W", 21}, {"chain", 26},
+      {"chain A and chain W", 21}, {"everything", 26},
       {"residues 1 to 2", 14}, {"residues 1, 3", 16}, {"residues 1 and 3", 16}, {"residue 2", 4},
       {"A1 and A2", 9}, {"A1, A2 and A3", 15}, {"A1 to A3", 15}, {"A1 to 2", 9}, {"residue A2", 4},
       {"histidines", 0}, {"serines", 6}, {"glycine", 4}, {"GLY residues", 4}, {"residues named GLY", 4},
@@ -196,12 +253,15 @@ int main(int argc, char **argv) {
       {"name CA", 4}, {"name C*", 13}, {"elem O", 8}, {"alt A", 0}, {"b > 50", 4}, {"b>=60", 4},
       {"q < 1", 3}, {"q = 1", 23}, {"model 1", 5}, {"model 0+1", 26}, {"models 0 and 1", 26},
       {"A1", 5}, {"a2", 4}, {"A/3/CB", 1}, {"A/1-2", 9}, {"//A/1-2", 9}, {"/0/A/1", 5}, {"/1/B/1", 5},
-      {"/1/A/1", 0}, {"/0", 21}, {"A 3", 6}, {"A 1-2", 9},
+      {"/1/A/1", 0}, {"/0", 21}, {"A 3", 6}, {"A 1-2", 9}, {"A 1 to 2", 9},
       {"chain A and not protein", 4}, {"protein or water", 22}, {"not protein and chain A", 4},
       {"protein and (chain A or solvent)", 15}, {"!protein & chain A", 4}, {"protein | water", 22},
       {"byres name OG", 6}, {"br. name OG", 6}, {"bychain name OG", 19},
-      {"solvent within 3.5 of ligand", 1}, {"ligand around 3.5", 2}, {"byres ligand around 3.5", 7},
-      {"ligand expand 3.5", 5}, {"protein within 3.5 of not protein", 1}
+      {"solvent within 3.5 of ligand", 1}, {"waters within 3.5 of ligand", 1}, {"ligand around 3.5", 2}, {"byres ligand around 3.5", 7},
+      {"ligand expand 3.5", 5}, {"protein within 3.5 of not protein", 1},
+      {"residue 1 and residue 3 in model 0", 11}, {"residues 1 and 3 from model 0", 11},
+      {"glycines and serines in chain A", 10}, {"everything except A1 and A2 in model 0", 17},
+      {"chain A and side chains in model 0", 3}, {"1 3", 16}
    };
    for (const auto &item : expected_counts) {
       int n = count(item.first);
@@ -223,15 +283,18 @@ int main(int argc, char **argv) {
       {"ligand around", "expected a selection after 'around'"},
       {"protein within 5 ligand", "expected 'of' after 'within 5'"},
       {"A1 to B3", "a range needs two residues in the same chain, like A40 to A50"},
-      {"poorly fitting residues", "poorly fitting residues need a refinement map"}
+      {"poorly fitting residues", "poorly fitting residues need a refinement map"},
+      {"residues", "'residues' on its own would be everything - say which, e.g. 'residues 40 to 50' or 'residues near the ligand', or write 'everything'"},
+      {"chain", "'chain' on its own would be everything - say which, e.g. 'chain A' or 'chains containing HEM', or write 'everything'"},
+      {"all atoms", "'atoms' on its own would be everything - say which, e.g. 'CA atoms' or 'atoms near the ligand', or write 'everything'"}
    };
    for (const auto &item : expected_errors) {
-      coot::selection::result_t r = coot::selection::select(item.first, context);
+      coot::selection::result_t r = select_checked(item.first, context);
       check(!r.success && r.error_message == item.second,
             "'" + item.first + "' gave error '" + r.error_message + "', expected '" + item.second + "'");
    }
 
-   coot::selection::result_t foo_error = coot::selection::select("protein foo", context);
+   coot::selection::result_t foo_error = select_checked("protein foo", context);
    check(foo_error.error_position == 8, "error position for 'protein foo' is " +
          std::to_string(foo_error.error_position));
 
@@ -246,7 +309,7 @@ int main(int argc, char **argv) {
    check(!coot::selection::is_valid_name("waters"), "'waters' is a keyword");
 
    auto cids_for = [&] (const std::string &expression) {
-      coot::selection::result_t r = coot::selection::select(expression, context);
+      coot::selection::result_t r = select_checked(expression, context);
       return coot::selection::mask_to_cids(m0.atoms, m0.n_atoms, r.mask[0]);
    };
    auto joined = [] (const std::vector<std::string> &cids) {
@@ -270,12 +333,32 @@ int main(int argc, char **argv) {
    }
 
    for (const std::string expression : {"byres ligand around 3.5", "name CA or ligand", "sidechain", "name CA", "bb. or ligand"}) {
-      coot::selection::result_t r = coot::selection::select(expression, context);
+      coot::selection::result_t r = select_checked(expression, context);
       std::string union_expression;
       for (const auto &cid : coot::selection::mask_to_cids(m0.atoms, m0.n_atoms, r.mask[0]))
          union_expression += (union_expression.empty() ? "" : " or ") + std::string("/0") + cid.substr(1);
-      coot::selection::result_t back = coot::selection::select(union_expression, context);
+      coot::selection::result_t back = select_checked(union_expression, context);
       check(back.mask[0] == r.mask[0], "CIDs for '" + expression + "' select the same atoms");
+   }
+
+   molecule_t alt = make_alt_conf_molecule();
+   coot::selection::context_t alt_context;
+   alt_context.molecules.push_back(coot::selection::molecule_atoms_t(0, alt.mol, alt.atoms, alt.n_atoms));
+   std::vector<std::pair<std::string, std::string> > expected_alt_cids = {
+      {"name CB", "//C/1/CB:A,B"}, {"side chains", "//C/1/CB,OG:A,B"},
+      {"name CA or alt A", "//C/1/CA //C/1/CB,OG:A"}, {"alt B and name OG", "//C/1/OG:B"},
+      {"everything", "//C/1"}
+   };
+   for (const auto &item : expected_alt_cids) {
+      coot::selection::result_t r = select_checked(item.first, alt_context);
+      std::vector<std::string> cids = coot::selection::mask_to_cids(alt.atoms, alt.n_atoms, r.mask[0]);
+      std::string got = joined(cids);
+      check(got == item.second, "alt conf CIDs for '" + item.first + "' are '" + got + "', expected '" + item.second + "'");
+      std::string union_expression;
+      for (const auto &cid : cids)
+         union_expression += (union_expression.empty() ? "" : " or ") + std::string("/0") + cid.substr(1);
+      coot::selection::result_t back = select_checked(union_expression, alt_context);
+      check(back.success && back.mask[0] == r.mask[0], "alt conf CIDs for '" + item.first + "' select the same atoms");
    }
 
    if (n_failures == 0)

@@ -19,9 +19,10 @@
 from __future__ import annotations
 
 import re
-from typing import Callable, Dict, Iterable, Optional
+from typing import Callable, Dict, Iterable, Optional, Union
 
-from coot_commands.types import NoMatch
+from coot_commands.template import CompiledTemplates
+from coot_commands.types import CommandError, NoMatch
 
 Handler = Callable[..., str]
 
@@ -33,10 +34,19 @@ ArgTypes = Dict[str, object]
 class Command:
     """A single registered command: a pattern, a handler, and metadata."""
 
-    def __init__(self, pattern: str, handler: Handler, help_text: str,
+    def __init__(self, pattern: Optional[str], handler: Handler, help_text: str,
                  examples: Iterable[str], category: str,
                  notes: Optional[str],
-                 arg_types: Optional[ArgTypes] = None) -> None:
+                 arg_types: Optional[ArgTypes] = None,
+                 templates: Optional[Iterable[str]] = None,
+                 synonyms: Optional[Dict[str, Iterable[str]]] = None) -> None:
+        self.arg_types = dict(arg_types) if arg_types else {}
+        self.synonyms = {k: list(v) for k, v in (synonyms or {}).items()}
+        self.templates = CompiledTemplates(list(templates), self.arg_types, self.synonyms) if templates else None
+        if self.templates:
+            pattern = self.templates.pattern
+        if pattern is None:
+            raise ValueError(f"{handler.__name__}: a command needs a pattern or a template")
         self.regex = re.compile(pattern, re.IGNORECASE)
         self.pattern = pattern
         self.handler = handler
@@ -44,7 +54,19 @@ class Command:
         self.examples = tuple(examples)
         self.category = category
         self.notes = notes
-        self.arg_types = dict(arg_types) if arg_types else {}
+
+    def match(self, text: str):
+        """Match *text*; the result has ``groupdict()`` and ``span(name)``."""
+        if self.templates:
+            return self.templates.match(text)
+        return self.regex.match(text)
+
+    def matches(self, text: str) -> list:
+        """Every reading of *text*, best first (see :meth:`CompiledTemplates.matches`)."""
+        if self.templates:
+            return self.templates.matches(text)
+        m = self.regex.match(text)
+        return [m] if m else []
 
     @property
     def name(self) -> str:
@@ -61,10 +83,12 @@ class Command:
 _COMMANDS = []
 
 
-def command(pattern: str, help: Optional[str] = None,
+def command(pattern: Optional[str] = None, help: Optional[str] = None,
             examples: Iterable[str] = (), category: str = "General",
             notes: Optional[str] = None,
-            arg_types: Optional[ArgTypes] = None) -> Callable[[Handler], Handler]:
+            arg_types: Optional[ArgTypes] = None,
+            template: Union[str, Iterable[str], None] = None,
+            synonyms: Optional[Dict[str, Iterable[str]]] = None) -> Callable[[Handler], Handler]:
     """Decorator registering *handler* for inputs matching *pattern*.
 
     Named groups become keyword arguments passed to the handler; an omitted
@@ -74,13 +98,19 @@ def command(pattern: str, help: Optional[str] = None,
       line).
     * *examples* - example input strings; the first is treated as the
       canonical form. Use British spelling as the primary example.
+    * *template* - instead of *pattern*, one or more templates (see
+      :mod:`coot_commands.template`); a template matches the whole input.
+    * *synonyms* - other words for a template's words, e.g.
+      ``{"delete": ["close", "remove"]}``; accepted only when
+      :data:`coot_commands.synonyms.USE_SYNONYMS` is on.
     """
+    templates = [template] if isinstance(template, str) else list(template) if template else None
     def decorator(handler: Handler) -> Handler:
         doc_first_line = (handler.__doc__ or "").strip().splitlines()
         default_help = doc_first_line[0] if doc_first_line else ""
         help_text = help if help is not None else default_help
         _COMMANDS.append(Command(pattern, handler, help_text, examples,
-                                 category, notes, arg_types))
+                                 category, notes, arg_types, templates, synonyms))
         return handler
     return decorator
 
@@ -104,7 +134,7 @@ def unmatched_examples() -> list[tuple[str, str]]:
     problems = []
     for cmd in _COMMANDS:
         for example in cmd.examples:
-            if not cmd.regex.match(normalise(example)):
+            if not cmd.match(normalise(example)):
                 problems.append((cmd.name, example))
     return problems
 
@@ -113,17 +143,22 @@ def dispatch(text: str) -> Optional[str]:
     """Find and run the command matching *text*.
 
     Returns the handler's result string, or ``None`` if nothing matched.
-    Handler exceptions propagate to the caller.
+    Handler exceptions propagate to the caller.  When only selection
+    commands matched and none could read the selection, the first reason is
+    raised as a :class:`CommandError`.
     """
 
     # 20260720-PE not ready yet
     from coot_commands.speech import from_speech
     norm = normalise(from_speech(text))
+    unread = None
     for cmd in _COMMANDS:
-        match = cmd.regex.match(norm)
-        if match:
+        for match in cmd.matches(norm):
             try:
                 return cmd.handler(**match.groupdict())
-            except NoMatch:
-                continue
+            except NoMatch as e:
+                if unread is None and str(e).startswith("Couldn't select"):
+                    unread = str(e)
+    if unread:
+        raise CommandError(unread)
     return None

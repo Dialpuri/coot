@@ -40,7 +40,7 @@ from coot_commands.registry import all_commands
 from coot_commands.tools import command_tools, execute_tool
 
 # Deliberately excludes model-editing so the agent restyles, never rebuilds.
-FIGURE_TOOL_CATEGORIES = ("Appearance", "Representation")
+FIGURE_TOOL_MODULES = ("appearance", "representation")
 
 # (messages, tools) -> the assistant reply message (OpenAI choices[0].message).
 ChatFn = Callable[[List[Dict[str, Any]], List[Dict[str, Any]]], Dict[str, Any]]
@@ -385,7 +385,8 @@ def make_vision_chat(timeout: float = 120.0) -> ChatFn:
 
 
 def figure_tool_names() -> List[str]:
-    return [c.name for c in all_commands() if c.category in FIGURE_TOOL_CATEGORIES]
+    return [c.name for c in all_commands()
+            if c.handler.__module__.rsplit(".", 1)[-1] in FIGURE_TOOL_MODULES]
 
 
 def _strip_old_images(messages: List[Dict[str, Any]]) -> None:

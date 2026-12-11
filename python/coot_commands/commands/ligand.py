@@ -29,7 +29,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Ligand"
+CATEGORY = "Build & edit"
 
 
 def _fit_ligand(comp_id: str, imol_protein: int, imol_map: int,
@@ -67,14 +67,16 @@ def _fit_ligand(comp_id: str, imol_protein: int, imol_map: int,
             f"in molecule(s) {', '.join(str(s) for s in solutions)}")
 
 
-@command(r"(?:fit|find) ligand (?P<comp>[A-Za-z0-9]{1,5})"
-         r"(?: (?:into |to |in )?model (?P<model>\S+))?"
-         r"(?: (?:into |to |in |against |using )?map (?P<map>\S+))?"
-         r"(?P<here> here)?",
+@command(template=["fit ligand {comp=[A-Za-z0-9]{1,5}} [{here=here}]",
+                   "fit ligand {comp=[A-Za-z0-9]{1,5}} [in|into|to] model {model} [{here=here}]",
+                   "fit ligand {comp=[A-Za-z0-9]{1,5}} [in|into|to|against|using] map {map} [{here=here}]",
+                   "fit ligand {comp=[A-Za-z0-9]{1,5}} [in|into|to] model {model} "
+                   "[in|into|to|against|using] map {map} [{here=here}]"],
          examples=["fit ligand LIG", "fit ligand ATP here",
-                   "find ligand NAG into model 0 map 1"],
+                   "fit ligand NAG into model 0 map 1"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "map": ArgType.MAP},
+         arg_types={"comp": ArgType.NAME, "model": ArgType.MODEL, "map": ArgType.MAP},
+         synonyms={"fit": ["find"]},
          notes="Fits a ligand (by three-letter code) into density, the same "
                "as Ligand > Find Ligands. Uses the active model and the "
                "refinement map by default. Add 'here' to search only at the "

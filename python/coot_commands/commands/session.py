@@ -32,7 +32,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Session"
+CATEGORY = "Files & models"
 
 
 def _name(imol: int) -> str:
@@ -40,9 +40,10 @@ def _name(imol: int) -> str:
     return molecule_name(imol) or f"molecule {imol}"
 
 
-@command(r"list (?:all )?(?:models|molecules)",
-         examples=["list models", "list molecules"],
+@command(template="list [all] models",
+         examples=["list models"],
          category=CATEGORY,
+         synonyms={"models": ["molecules"]},
          notes="Lists the loaded models with their molecule number and name.")
 def list_models(**_: Optional[str]) -> str:
     """List the loaded models."""
@@ -56,7 +57,7 @@ def list_models(**_: Optional[str]) -> str:
     return "\n".join(lines)
 
 
-@command(r"list (?:all )?maps",
+@command(template="list [all] maps",
          examples=["list maps"],
          category=CATEGORY,
          notes="Lists the loaded maps with their molecule number and name, "
@@ -105,7 +106,7 @@ def _describe_new(models: list[str], maps: list[str]) -> str:
     return ", ".join(parts)
 
 
-@command(r"load tutorial(?: (?:model(?: and data)?|data))?",
+@command(template="load tutorial [model and data|model|data]",
          examples=["load tutorial", "load tutorial model and data"],
          category=CATEGORY,
          notes="Loads the bundled tutorial dataset, the same as File > Open "
@@ -147,10 +148,12 @@ def load_tutorial(**_: Optional[str]) -> str:
                 f"them on yourself with 'set updating maps on'")
 
 
-@command(r"(?:open|display|view) sequence(?: (?:of |for )?model (?P<model>\S+))?",
+@command(template=["open sequence",
+                   "open sequence (of|for) model {model}"],
          examples=["open sequence", "open sequence of model 0"],
-         category=CATEGORY,
+         category="Look",
          arg_types={"model": ArgType.MODEL},
+         synonyms={"open": ["display", "view"]},
          notes="Opens the sequence view for the model. Close it again with "
                "'close sequence'. " + ACTIVE_MODEL_NOTE)
 def open_sequence(model: Optional[str] = None) -> str:
@@ -161,9 +164,10 @@ def open_sequence(model: Optional[str] = None) -> str:
     return f"Opened the sequence of model {imol}"
 
 
-@command(r"close sequence(?: (?:of |for )?model (?P<model>\S+))?",
+@command(template=["close sequence",
+                   "close sequence (of|for) model {model}"],
          examples=["close sequence", "close sequence of model 0"],
-         category=CATEGORY,
+         category="Look",
          arg_types={"model": ArgType.MODEL},
          notes="Closes the sequence view opened by 'open sequence'. "
                + ACTIVE_MODEL_NOTE)

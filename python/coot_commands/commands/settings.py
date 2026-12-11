@@ -37,10 +37,6 @@ except ImportError:
 
 CATEGORY = "Settings"
 
-_GET = r"(?:(?:get|show|what(?:'s| is))(?: the)? )?"
-_TO = r"(?: (?:to|=))? "
-
-
 def _read(getter: str) -> Optional[Any]:
     """Return the current value from a Coot getter, or ``None`` if unavailable."""
     if coot is None:
@@ -54,9 +50,11 @@ def _draw() -> None:
         coot.graphics_draw()
 
 
-@command(r"set bond thickness" + _TO + r"(?P<value>\d+)",
+@command(template="set bond thickness [to] {value}",
          examples=["set bond thickness to 4", "set bond thickness 3"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="Line/stick thickness for model bonds, in pixels. "
                "A whole number; the default is 5.")
 def set_bond_thickness(value: str) -> str:
@@ -68,9 +66,10 @@ def set_bond_thickness(value: str) -> str:
     return f"Set bond thickness to {t}"
 
 
-@command(_GET + r"bond thickness\??",
-         examples=["get bond thickness", "what is the bond thickness"],
-         category=CATEGORY)
+@command(template="what's [the] bond thickness",
+         examples=["what's the bond thickness"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"]})
 def get_bond_thickness(**_: Optional[str]) -> str:
     """Report the current default bond thickness."""
     value = _read("get_default_bond_thickness")
@@ -79,9 +78,11 @@ def get_bond_thickness(**_: Optional[str]) -> str:
     return f"Bond thickness is {value}"
 
 
-@command(r"set font size" + _TO + r"(?P<value>\d+)",
+@command(template="set font size [to] {value}",
          examples=["set font size to 2", "set font size 3"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="Size of on-screen labels: 1 (small), 2 (medium) or 3 (large).")
 def set_font_size(value: str) -> str:
     """Set the on-screen label font size."""
@@ -92,9 +93,10 @@ def set_font_size(value: str) -> str:
     return f"Set font size to {size}"
 
 
-@command(_GET + r"font size\??",
-         examples=["get font size", "what is the font size"],
-         category=CATEGORY)
+@command(template="what's [the] font size",
+         examples=["what's the font size"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"]})
 def get_font_size(**_: Optional[str]) -> str:
     """Report the current on-screen label font size."""
     value = _read("get_font_size")
@@ -103,9 +105,11 @@ def get_font_size(**_: Optional[str]) -> str:
     return f"Font size is {value}"
 
 
-@command(r"set map radius" + _TO + r"(?P<value>[\d.]+)",
+@command(template="set map radius [to] {value}",
          examples=["set map radius to 20", "set map radius 15"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="Radius, in Angstroms, of the sphere of density drawn around "
                "the screen centre. Larger radii are slower to contour.")
 def set_map_radius(value: str) -> str:
@@ -117,9 +121,10 @@ def set_map_radius(value: str) -> str:
     return f"Set map radius to {r:g} A"
 
 
-@command(_GET + r"map radius\??",
-         examples=["get map radius", "what is the map radius"],
-         category=CATEGORY)
+@command(template="what's [the] map radius",
+         examples=["what's the map radius"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"]})
 def get_map_radius(**_: Optional[str]) -> str:
     """Report the current map display radius."""
     value = _read("get_map_radius")
@@ -128,9 +133,11 @@ def get_map_radius(**_: Optional[str]) -> str:
     return f"Map radius is {value:g} A"
 
 
-@command(r"set map sampling(?: rate)?" + _TO + r"(?P<value>[\d.]+)",
+@command(template="set map sampling [rate] [to] {value}",
          examples=["set map sampling rate to 1.8", "set map sampling 2"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="Finer sampling (higher rate) makes smoother maps at the cost "
                "of memory; typical values are 1.5-2.5. The rate is only read "
                "when a map is created from structure factors, so this has no "
@@ -146,9 +153,10 @@ def set_map_sampling_rate(value: str) -> str:
             "'make a smoother copy of map N'")
 
 
-@command(_GET + r"map sampling(?: rate)?\??",
-         examples=["get map sampling rate", "what is the map sampling rate"],
-         category=CATEGORY)
+@command(template="what's [the] map sampling [rate]",
+         examples=["what's the map sampling rate"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"]})
 def get_map_sampling_rate(**_: Optional[str]) -> str:
     """Report the current map sampling rate."""
     value = _read("get_map_sampling_rate")
@@ -157,9 +165,11 @@ def get_map_sampling_rate(**_: Optional[str]) -> str:
     return f"Map sampling rate is {value:g}"
 
 
-@command(r"set contour step" + _TO + r"(?P<value>[\d.]+)",
+@command(template="set contour step [to] {value}",
          examples=["set contour step to 0.1", "set contour step 0.05"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="How much a scroll changes the contour level of a normal "
                "(non-difference) map. See 'set difference map contour step' "
                "for difference maps.")
@@ -171,9 +181,10 @@ def set_contour_step(value: str) -> str:
     return f"Set contour step to {step:g}"
 
 
-@command(_GET + r"contour step\??",
-         examples=["get contour step", "what is the contour step"],
-         category=CATEGORY)
+@command(template="what's [the] contour step",
+         examples=["what's the contour step"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"]})
 def get_contour_step(**_: Optional[str]) -> str:
     """Report the contour-level scroll step for normal maps."""
     value = _read("get_iso_level_increment")
@@ -182,11 +193,12 @@ def get_contour_step(**_: Optional[str]) -> str:
     return f"Contour step is {value:g}"
 
 
-@command(r"set (?:diff(?:erence)? map|difference) contour step" + _TO
-         + r"(?P<value>[\d.]+)",
+@command(template="set difference map contour step [to] {value}",
          examples=["set difference map contour step to 0.1",
-                   "set diff map contour step 0.05"],
+                   "set difference map contour step 0.05"],
          category=CATEGORY,
+         arg_types={"value": ArgType.NUMBER},
+         synonyms={"to": ["="], "difference": ["diff"]},
          notes="How much a scroll changes the contour level of a difference "
                "map.")
 def set_diff_contour_step(value: str) -> str:
@@ -197,10 +209,10 @@ def set_diff_contour_step(value: str) -> str:
     return f"Set difference map contour step to {step:g}"
 
 
-@command(_GET + r"(?:diff(?:erence)? map|difference) contour step\??",
-         examples=["get difference map contour step",
-                   "what is the difference map contour step"],
-         category=CATEGORY)
+@command(template="what's [the] difference map contour step",
+         examples=["what's the difference map contour step"],
+         category=CATEGORY,
+         synonyms={"what's": ["get", "show"], "difference": ["diff"]})
 def get_diff_contour_step(**_: Optional[str]) -> str:
     """Report the contour-level scroll step for difference maps."""
     value = _read("get_diff_map_iso_level_increment")
@@ -209,16 +221,14 @@ def get_diff_contour_step(**_: Optional[str]) -> str:
     return f"Difference map contour step is {value:g}"
 
 
-_MAP_OF = r"(?:(?: of| for)? map (?P<map>\S+))?"
-
-
-@command(r"set contour level" + _MAP_OF + _TO
-         + r"(?P<value>-?[\d.]+)(?P<sigma> sigma)?",
+@command(template=["set contour level [to] {value} [{sigma=sigma}]",
+                   "set contour level [of|for] map {map} [to] {value} [{sigma=sigma}]"],
          examples=["set contour level to 1.5 sigma",
                    "set contour level of map 1 to 0.3",
                    "set contour level of map 1 to 2 sigma"],
          category=CATEGORY,
-         arg_types={"map": ArgType.MAP},
+         arg_types={"map": ArgType.MAP, "value": ArgType.NUMBER},
+         synonyms={"to": ["="]},
          notes="Sets the contour level of a map, in absolute units by "
                "default or in sigma when the value ends with 'sigma'. "
                + ACTIVE_MAP_NOTE)
@@ -237,10 +247,12 @@ def set_contour_level(value: str, map: Optional[str] = None,
     return f"Set contour level of map {imol} to {level:g}{unit}"
 
 
-@command(_GET + r"contour level" + _MAP_OF + r"\??",
-         examples=["get contour level", "what is the contour level of map 1"],
+@command(template=["what's [the] contour level",
+                   "what's [the] contour level [of|for] map {map}"],
+         examples=["what's the contour level of map 1"],
          category=CATEGORY,
          arg_types={"map": ArgType.MAP},
+         synonyms={"what's": ["get", "show"]},
          notes=ACTIVE_MAP_NOTE)
 def get_contour_level(map: Optional[str] = None) -> str:
     """Report the current contour level of a map."""
@@ -290,10 +302,11 @@ def _stop_updating_maps() -> str:
     return f"Turned off updating maps for model {imol_model}"
 
 
-@command(r"(?:set )?updating maps?(?: (?P<state>on|off))?",
+@command(template="set updating maps [{state}]",
          examples=["set updating maps on", "set updating maps off"],
          category=CATEGORY,
          arg_types={"state": ("on", "off")},
+         synonyms={"maps": ["map"]},
          notes="Turns Coot's auto-updating maps on or off. " + _UPDATING_NOTE)
 def set_updating_maps(state: Optional[str] = None) -> str:
     """Turn Coot's auto-updating (sfcalc) maps on or off."""
@@ -302,9 +315,10 @@ def set_updating_maps(state: Optional[str] = None) -> str:
     return start_updating_maps()
 
 
-@command(r"stop updating maps?",
+@command(template="stop updating maps",
          examples=["stop updating maps"],
          category=CATEGORY,
+         synonyms={"maps": ["map"]},
          notes="Turns off auto-updating maps (same as 'set updating maps "
                "off'). " + _UPDATING_NOTE)
 def stop_updating_maps(**_: Optional[str]) -> str:

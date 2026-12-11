@@ -20,9 +20,9 @@ from __future__ import annotations
 
 from typing import Optional
 
+from coot_commands import residues as res_mod
 from coot_commands.registry import command
-from coot_commands.types import (RES_SPEC, OPT_RES_SPEC, resolve_residue,
-                                 ArgType, CommandError, ACTIVE_RESIDUE_NOTE)
+from coot_commands.types import ArgType, CommandError, CONFIRM_NOTE
 
 try:
     import coot
@@ -30,167 +30,146 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Model editing"
+CATEGORY = "Build & edit"
+
+_SEL = {"sel": ArgType.SELECTION}
+_NOTE = " " + res_mod.RESIDUES_NOTE + " " + CONFIRM_NOTE
 
 
-@command(r"delete residue" + OPT_RES_SPEC + r"(?: (?:of |from )?model (?P<model>\S+))?",
-         examples=["delete residue A/72", "delete residue A 72", "delete residue"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Deletes the named residue. " + ACTIVE_RESIDUE_NOTE)
-def delete_residue(res: Optional[str] = None,
-                   model: Optional[str] = None) -> str:
-    """Delete a single residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    if coot is not None:
-        coot.delete_residue(imol, chain_id, res, ins)
-    return f"Deleted {chain_id}/{res} of model {imol}"
-
-
-@command(r"(?:replace|mutate) residue" + OPT_RES_SPEC +
-         r"(?: (?:with|to|into) (?P<restype>[A-Za-z]{1,3}))"
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["replace residue A/72 with ALA", "mutate residue A 72 to GLY",
-                   "mutate residue to ALA"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Mutates the residue to the given (1- or 3-letter) type. "
-               + ACTIVE_RESIDUE_NOTE)
-def replace_residue(restype: str, res: Optional[str] = None,
-                    model: Optional[str] = None) -> str:
-    """Mutate a residue to another type."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    target = restype.upper()
-    if coot is not None:
-        coot.mutate(imol, chain_id, res, ins, target)
-    return f"Mutated {chain_id}/{res} of model {imol} to {target}"
-
-
-@command(r"(?:add|build) alt[- ]?conf(?:ormer|ormation)?" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["add altconf A/72", "add alt conf A 72", "add altconf"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Adds an alternate conformer to the named residue. "
-               + ACTIVE_RESIDUE_NOTE)
-def add_altconf(res: Optional[str] = None,
-                model: Optional[str] = None) -> str:
-    """Add an alternate conformation to a residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    if coot is not None:
-        coot.add_alt_conf_py(imol, chain_id, res, ins, "", 0)
-    return f"Added an alternate conformer to {chain_id}/{res} of model {imol}"
-
-
-@command(r"(?:auto[- ]?fit|autofit)(?: rotamer)?" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["autofit A/72", "auto-fit rotamer A 72", "autofit"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Auto-fits the best rotamer for the residue against the "
-               "refinement map (open a map first). " + ACTIVE_RESIDUE_NOTE)
-def autofit_rotamer(res: Optional[str] = None,
-                    model: Optional[str] = None) -> str:
-    """Auto-fit the best rotamer for a residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
+def _per_residue(sel: Optional[str], confirm: Optional[str], verb: str, done: str, act,
+                 command: Optional[str] = None, needs_map: bool = False) -> str:
     if coot is None:
-        return f"Auto-fitted {chain_id}/{res} of model {imol}"
+        return f"{done} {sel or 'the active residue'}"
+    by_model = res_mod.residues(sel)
+    if needs_map:
+        _refinement_map()
+    command = command or (f"{verb} {sel}" if sel else verb)
+    return res_mod.check_size(by_model, verb, command, confirm) or res_mod.each(by_model, act, done)
+
+
+def _refinement_map() -> int:
     imol_map = coot.imol_refinement_map()
     if imol_map < 0:
         raise CommandError("no map set for fitting - open a map first")
-    score = coot.auto_fit_best_rotamer(imol, chain_id, res, ins, "",
-                                       imol_map, 1, 0.01)
-    return (f"Auto-fitted {chain_id}/{res} of model {imol} "
-            f"(rotamer score {score:.3g})")
+    return imol_map
 
 
-@command(r"backrub(?: rotamer)?" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["backrub rotamer A/89", "backrub A 89", "backrub rotamer"],
+@command(template="replace [{sel}] with|to|into {restype=[A-Za-z]{1,3}} [{confirm=confirm}]",
+         examples=["replace A72 with ALA", "replace residues 40 to 45 in chain A with GLY",
+                   "replace with ALA"],
          category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Applies a backrub rotamer fit to the named residue. "
-               + ACTIVE_RESIDUE_NOTE)
-def backrub_residue(res: Optional[str] = None,
-                    model: Optional[str] = None) -> str:
-    """Apply a backrub rotamer fit to a residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    if coot is not None:
-        coot.backrub_rotamer(imol, chain_id, res, ins, "")
-    return f"Backrub-fitted {chain_id}/{res} of model {imol}"
+         arg_types=_SEL,
+         synonyms={"replace": ["mutate"]},
+         notes="Mutates every residue of the selection to the given (1- or 3-letter) type." + _NOTE)
+def replace_residue(restype: str, sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Mutate residues to another type."""
+    target = restype.upper()
+
+    def act(imol, chain, resno, ins):
+        coot.mutate(imol, chain, resno, ins, target)
+        return f"Mutated {res_mod.name((chain, resno, ins))} of model {imol} to {target}"
+    return _per_residue(sel, confirm, "mutate", f"Mutated to {target}:", act,
+                        f"replace {sel or ''} with {target}".replace("  ", " "))
 
 
-@command(r"add ?oxt"
-         r"(?: to| on)?"
-         r"(?: (?:the )?active(?: residue)?| here)?"
-         r"(?: (?:residue )?" + RES_SPEC + r")?"
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["add OXT to A/89", "add OXT to A 89", "add OXT"],
+@command(template="add altconf [to] [{sel}] [{confirm=confirm}]",
+         examples=["add altconf A72", "add altconf"],
          category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Adds a terminal OXT oxygen to a residue (usually a chain's "
-               "C-terminus). With no residue named, acts on the active "
-               "residue (the one at the centre of the screen); with no model "
-               "number, the active model.")
-def add_oxt(res: Optional[str] = None,
-            model: Optional[str] = None) -> str:
-    """Add a terminal OXT atom to a residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    if coot is not None:
-        coot.add_OXT_to_residue(imol, chain_id, res, ins)
-    return f"Added OXT to {chain_id}/{res} of model {imol}"
+         arg_types=_SEL,
+         synonyms={"add": ["build"],
+                   "altconf": ["altconformer", "altconformation", "alt conformer", "alt conformation"]},
+         notes="Adds an alternate conformer to every residue of the selection." + _NOTE)
+def add_altconf(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Add alternate conformations to residues."""
+    def act(imol, chain, resno, ins):
+        coot.add_alt_conf_py(imol, chain, resno, ins, "", 0)
+        return f"Added an alternate conformer to {res_mod.name((chain, resno, ins))} of model {imol}"
+    return _per_residue(sel, confirm, "add altconf to", "Added alternate conformers to", act)
 
 
-@command(r"add terminal residue"
-         r"(?: to| on| onto)?"
-         r"(?: (?:the )?active(?: residue)?| here)?"
-         r"(?: (?:residue )?" + RES_SPEC + r")?"
-         r"(?: (?:of |in )?model (?P<model>\S+))?"
-         r"(?: (?:as|type) (?P<restype>[A-Za-z]{1,3}))?",
-         examples=["add terminal residue to A/89", "add terminal residue",
-                   "add terminal residue to A 89 as ALA"],
+@command(template="autofit [rotamer] [{sel}] [{confirm=confirm}]",
+         examples=["autofit A72", "autofit rotamer outliers in chain A", "autofit"],
          category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Builds a new residue onto the end of a chain, attached to the "
-               "named terminal residue and fitted against the refinement map. "
-               "The type defaults to 'auto' (guessed from any sequence); add "
-               "'as ALA' to force one. With no residue named, acts on the "
-               "active residue; with no model number, the active model.")
-def add_terminal_residue(res: Optional[str] = None,
-                         model: Optional[str] = None,
-                         restype: Optional[str] = None) -> str:
+         arg_types=_SEL,
+         notes="Auto-fits the best rotamer for every residue of the selection against the "
+               "refinement map (open a map first)." + _NOTE)
+def autofit_rotamer(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Auto-fit the best rotamer for residues."""
+    def act(imol, chain, resno, ins):
+        score = coot.auto_fit_best_rotamer(imol, chain, resno, ins, "", _refinement_map(), 1, 0.01)
+        return f"Auto-fitted {res_mod.name((chain, resno, ins))} of model {imol} (rotamer score {score:.3g})"
+    return _per_residue(sel, confirm, "autofit", "Auto-fitted", act, needs_map=True)
+
+
+@command(template="backrub [rotamer] [{sel}] [{confirm=confirm}]",
+         examples=["backrub A89", "backrub"],
+         category=CATEGORY,
+         arg_types=_SEL,
+         notes="Applies a backrub rotamer fit to every residue of the selection." + _NOTE)
+def backrub_residue(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Apply a backrub rotamer fit to residues."""
+    def act(imol, chain, resno, ins):
+        coot.backrub_rotamer(imol, chain, resno, ins, "")
+        return f"Backrub-fitted {res_mod.name((chain, resno, ins))} of model {imol}"
+    return _per_residue(sel, confirm, "backrub", "Backrub-fitted", act)
+
+
+@command(template="add OXT [to|on] [{sel}] [{confirm=confirm}]",
+         examples=["add OXT to A89", "add OXT to C-termini", "add OXT"],
+         category=CATEGORY,
+         arg_types=_SEL,
+         notes="Adds a terminal OXT oxygen to every residue of the selection (usually "
+               "chain C-termini)." + _NOTE)
+def add_oxt(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Add terminal OXT atoms to residues."""
+    def act(imol, chain, resno, ins):
+        coot.add_OXT_to_residue(imol, chain, resno, ins)
+        return f"Added OXT to {res_mod.name((chain, resno, ins))} of model {imol}"
+    return _per_residue(sel, confirm, "add OXT to", "Added OXT to", act)
+
+
+@command(template="add terminal residue [to|on|onto] [{sel}] [as {restype=[A-Za-z]{1,3}}] [{confirm=confirm}]",
+         examples=["add terminal residue to A89", "add terminal residue",
+                   "add terminal residue to A89 as ALA"],
+         category=CATEGORY,
+         arg_types=_SEL,
+         notes="Builds a new residue onto the end of a chain, attached to each terminal "
+               "residue of the selection and fitted against the refinement map. The type "
+               "defaults to 'auto' (guessed from any sequence); add 'as ALA' to force one."
+               + _NOTE)
+def add_terminal_residue(sel: Optional[str] = None, restype: Optional[str] = None,
+                         confirm: Optional[str] = None) -> str:
     """Add a terminal residue onto the end of a chain."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
     rtype = restype.upper() if restype else "auto"
     suffix = f" ({rtype})" if rtype != "auto" else ""
-    if coot is None:
-        return f"Added a terminal residue{suffix} to {chain_id}/{res} of model {imol}"
-    status = coot.add_terminal_residue(imol, chain_id, res, rtype, 1)
-    if not status:
-        return (f"Could not add a terminal residue to {chain_id}/{res} "
-                f"of model {imol}")
-    return f"Added a terminal residue{suffix} to {chain_id}/{res} of model {imol}"
+
+    def act(imol, chain, resno, ins):
+        where = f"{res_mod.name((chain, resno, ins))} of model {imol}"
+        if not coot.add_terminal_residue(imol, chain, resno, rtype, 1):
+            raise CommandError(f"could not add a terminal residue to {where}")
+        return f"Added a terminal residue{suffix} to {where}"
+    command = f"add terminal residue to {sel}" if sel else "add terminal residue"
+    return _per_residue(sel, confirm, "add terminal residue to", f"Added terminal residues{suffix} to", act,
+                        command + (f" as {rtype}" if restype else ""))
 
 
-@command(r"pep[- ]?flip" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["pepflip A/89", "pep flip A 89", "pepflip"],
+@command(template="pepflip [{sel}] [{confirm=confirm}]",
+         examples=["pepflip A89", "pepflip"],
          category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
-         notes="Flips the peptide bond following the named residue by 180. "
-               + ACTIVE_RESIDUE_NOTE)
-def pepflip_residue(res: Optional[str] = None,
-                    model: Optional[str] = None) -> str:
-    """Flip the peptide following a residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    if coot is not None:
-        coot.pepflip(imol, chain_id, res, ins, "")
-    return f"Flipped the peptide at {chain_id}/{res} of model {imol}"
+         arg_types=_SEL,
+         notes="Flips the peptide bond following every residue of the selection by 180." + _NOTE)
+def pepflip_residue(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Flip the peptides following residues."""
+    def act(imol, chain, resno, ins):
+        coot.pepflip(imol, chain, resno, ins, "")
+        return f"Flipped the peptide at {res_mod.name((chain, resno, ins))} of model {imol}"
+    return _per_residue(sel, confirm, "pepflip", "Flipped the peptides at", act)
 
 
-@command(r"add water(?:s)?(?: here| at (?:the )?(?:centre|center|pointer))?$",
+@command(template="add water [here]",
          examples=["add water here", "add water"],
          category=CATEGORY,
+         synonyms={"water": ["waters"], "here": ["at the centre", "at the pointer"]},
          notes="Places a water atom at the screen centre (the pointer "
                "position), like the 'Place Atom At Pointer' tool.")
 def add_water(**_: Optional[str]) -> str:
@@ -200,10 +179,10 @@ def add_water(**_: Optional[str]) -> str:
     return "Added a water at the centre"
 
 
-@command(r"add (?:solvent|ligand|monomer) (?P<code>\w+)"
-         r"(?: here| at (?:the )?(?:centre|center))?$",
-         examples=["add solvent SO4 here", "add ligand GOL"],
+@command(template="add monomer {code=\\w+} [here]",
+         examples=["add monomer SO4 here", "add monomer GOL"],
          category=CATEGORY,
+         synonyms={"monomer": ["solvent", "ligand"], "here": ["at the centre"]},
          notes="Fetches the named monomer from the dictionary and moves it to "
                "the screen centre. Use \"add water\" for a single water atom, "
                "and \"fit ligand\" to search for it in the density instead.")
@@ -215,5 +194,6 @@ def add_monomer(code: str) -> str:
     imol = coot.get_monomer(comp_id)
     if not isinstance(imol, int) or imol < 0:
         return f"Could not find monomer {comp_id} in the dictionary"
-    coot.move_molecule_to_screen_centre_internal(imol)
+    shift = [coot.rotation_centre_position(i) - coot.molecule_centre_internal(imol, i) for i in range(3)]
+    coot.translate_molecule_by(imol, *shift)
     return f"Added {comp_id} as model {imol} at the centre"

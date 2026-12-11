@@ -32,86 +32,89 @@ follows for free.
 
 ## Contents
 
-- [Delete](#delete) - 5 commands
-- [Display](#display) - 7 commands
-- [Fetch](#fetch) - 4 commands
-- [Files](#files) - 2 commands
-- [Help](#help) - 1 command
-- [Labels](#labels) - 1 command
-- [Ligand](#ligand) - 1 command
+- [Look](#look) - 34 commands
+- [Rendering](#rendering) - 20 commands
+- [Go to](#go-to) - 6 commands
+- [Select](#select) - 13 commands
+- [Build & edit](#build--edit) - 13 commands
+- [Refine](#refine) - 4 commands
+- [Check](#check) - 13 commands
 - [Maps](#maps) - 5 commands
-- [Model editing](#model-editing) - 10 commands
-- [Models](#models) - 2 commands
-- [Navigation](#navigation) - 4 commands
-- [Refinement](#refinement) - 6 commands
-- [Representation](#representation) - 8 commands
-- [Selections](#selections) - 23 commands
-- [Session](#session) - 5 commands
+- [Files & models](#files--models) - 19 commands
 - [Settings](#settings) - 16 commands
-- [State](#state) - 1 command
-- [Validation](#validation) - 13 commands
-- [View](#view) - 6 commands
+- [Help](#help) - 4 commands
 
-## Delete
+## Look
 
-### `delete all`
+### `clear labels`
 
-Ask to confirm closing every loaded map and model.
+Remove all atom labels.
 
 Examples:
 
-- `delete all`
-- `close everything`
+- `clear labels`
+- `clear all labels`
 
-Asks for confirmation before closing every loaded map and model. Type 'delete all confirm' to go ahead.
+### `close sequence`
 
-### `delete all confirm`
-
-Close every loaded map and model (confirmed).
-
-Confirms and carries out 'delete all', closing every loaded map and model.
-
-### `delete map 1`
-
-Delete (close) a map.
+Close the sequence view for a model.
 
 Examples:
 
-- `delete map 1`
-- `close map 1`
+- `close sequence`
+- `close sequence of model 0`
 
-Closes the given map, freeing its molecule number.
+Closes the sequence view opened by 'open sequence'. With no model number, acts on the active model.
 
-### `delete model 0`
+### `colour pocket red`
 
-Delete (close) a model.
-
-Examples:
-
-- `delete model 0`
-- `close model 0`
-
-Closes the given model, freeing its molecule number.
-
-### `delete molecule 2`
-
-Delete (close) a molecule of either kind.
+Colour the atoms of a selection.
 
 Examples:
 
-- `delete molecule 2`
-- `close mol 2`
+- `colour pocket red`
+- `colour chain B side chains orange`
 
-Closes the given molecule (map or model) by number.
+Switches the model to user-defined colours. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
+### `coloured carbons`
 
-## Display
+Use element-coloured carbons for a model.
+
+Examples:
+
+- `coloured carbons`
+- `coloured carbons for model 0`
+
+Uses per-element carbon colouring. With no model number, acts on the active model.
 
 ### `show only active`
 
 Show only the active model, hiding the others.
 
 Hides every model except the active one.
+
+### `grey carbons`
+
+Use grey carbon colours for a model.
+
+Examples:
+
+- `grey carbons`
+- `grey carbons for model 0`
+
+Uses grey for carbon atoms. With no model number, acts on the active model.
+
+### `hide unit cell`
+
+Hide the unit cell of a model.
+
+Examples:
+
+- `hide unit cell`
+- `hide unit cell 0`
+
+Hides the unit cell box for the model. With no model number, acts on the active model.
 
 ### `hide residue environment`
 
@@ -131,9 +134,20 @@ Hide (undisplay) a map.
 Examples:
 
 - `hide map 1`
-- `undisplay map`
+- `hide map`
 
 With no map number, acts on the active map.
+
+### `hide maps`
+
+Hide (undisplay) several maps.
+
+Examples:
+
+- `hide maps`
+- `hide maps 1 and 3`
+
+Hides every map, or the ones listed.
 
 ### `hide model 0`
 
@@ -142,20 +156,127 @@ Hide (undisplay) a model.
 Examples:
 
 - `hide model 0`
-- `undisplay model`
+- `hide model`
 
 With no model number, acts on the active model.
 
-### `show residue environment`
+### `hide models`
+
+Hide (undisplay) several models.
+
+Examples:
+
+- `hide models`
+- `hide models 0 and 2`
+
+Hides every model, or the ones listed.
+
+### `hide ribbons`
+
+Hide the ribbon representation of a model.
+
+Examples:
+
+- `hide ribbons`
+- `hide ribbons for model 0`
+
+Removes the ribbon representation added by 'show ribbons'. With no model number, acts on the active model.
+
+### `hide waters`
+
+Hide the atoms of a selection.
+
+Examples:
+
+- `hide waters`
+- `hide hydrogens in chain A`
+
+Stops drawing the selected atoms; 'show' with the same selection brings back every hidden atom of those models. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `hide surface`
+
+Hide the molecular surface of a model.
+
+Examples:
+
+- `hide surface`
+- `hide surface for model 0`
+
+Removes the molecular surface added by 'show surface'. With no model number, acts on the active model.
+
+### `hide symmetry`
+
+Hide symmetry-related molecules.
+
+### `open sequence`
+
+Open the sequence view for a model.
+
+Examples:
+
+- `open sequence`
+- `open sequence of model 0`
+
+Opens the sequence view for the model. Close it again with 'close sequence'. With no model number, acts on the active model.
+
+### `rock`
+
+Toggle rocking the view.
+
+Toggles idle rocking; issue again to stop.
+
+### `autozoom on`
+
+Turn automatic view-following on or off.
+
+Examples:
+
+- `autozoom on`
+- `autozoom off`
+
+When on (the default), the view follows whatever a command acts on: centring on the residue and picking a zoom that fits it, so you can see the assistant work. Turn it off to keep the view where you put it; the explicit 'zoom to ...' commands still work either way.
+
+### `orthographic`
+
+Switch between orthographic and perspective projection.
+
+Examples:
+
+- `orthographic`
+- `perspective view`
+
+### `zoom to 30`
+
+Set the view zoom factor.
+
+Examples:
+
+- `zoom to 30`
+- `set zoom 50`
+
+Larger numbers zoom out. Typical range ~10-100.
+
+### `show unit cell`
+
+Show the unit cell of a model.
+
+Examples:
+
+- `show unit cell`
+- `show unit cell 0`
+
+Shows the crystallographic unit cell box for the model. With no model number, acts on the active model.
+
+### `show environment`
 
 Show the environment distances around a residue.
 
 Examples:
 
-- `show residue environment`
-- `show environment A/89`
+- `show environment`
+- `show environment of A89`
 
-Shows the environment distances (contacts and H-bonds) around a residue, centring on it. With no residue named, uses the active residue (the one at the centre of the screen).
+Shows the environment distances (contacts and H-bonds) around one residue, centring on it. With none named, uses the active residue (the one at the centre of the screen).
 
 ### `show map 1`
 
@@ -164,9 +285,20 @@ Show (display) a map.
 Examples:
 
 - `show map 1`
-- `display map`
+- `show map`
 
 With no map number, acts on the active map.
+
+### `show maps`
+
+Show (display) several maps.
+
+Examples:
+
+- `show maps`
+- `show maps 1 and 3`
+
+Shows every map, or the ones listed.
 
 ### `show model 0`
 
@@ -175,105 +307,514 @@ Show (display) a model.
 Examples:
 
 - `show model 0`
-- `display model`
+- `show model`
 
 With no model number, acts on the active model.
 
+### `show models`
 
-## Fetch
-
-### `fetch 3GP`
-
-Fetch a monomer from the CCD dictionary.
+Show (display) several models.
 
 Examples:
 
-- `fetch 3GP`
-- `fetch monomer ATP`
+- `show models`
+- `show models 0 and 2`
 
-Fetches a monomer (by 3-letter code) from the CCD dictionary. Four-or-more character codes are treated as PDB accessions.
+Shows every model, or the ones listed.
 
-### `fetch 1abc`
+### `show the ligand as sticks`
 
-Fetch coordinates from the PDBe.
-
-Examples:
-
-- `fetch 1abc`
-- `fetch pdb 4hhb`
-
-Fetches coordinates from the PDBe. Add "and map" to also fetch maps, or "from pdb-redo" for the re-refined version.
-
-### `fetch 1abc and map`
-
-Fetch coordinates and maps (via EDS).
+Draw a selection as sticks, ball and stick, ribbon or surface.
 
 Examples:
 
-- `fetch 1abc and map`
-- `fetch map for 1abc`
+- `show the ligand as sticks`
+- `show chain A as ribbon`
+- `show pocket as a surface`
 
-Fetches coordinates and the 2Fo-Fc / Fo-Fc maps from the Electron Density Server (EDS).
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
-### `fetch 1abc from pdb-redo`
+### `show ribbons`
 
-Fetch a re-refined model and maps from PDB-REDO.
-
-Examples:
-
-- `fetch 1abc from pdb-redo`
-- `fetch pdb-redo 1abc`
-
-Fetches the re-refined model and maps from PDB-REDO.
-
-
-## Files
-
-### `load dictionary /path/to/LIG.cif`
-
-Load a restraints (monomer) dictionary from a path.
+Show a ribbon representation of a model.
 
 Examples:
 
-- `load dictionary /path/to/LIG.cif`
-- `load dictionary ~/dict/*.cif`
+- `show ribbons`
+- `show ribbons for model 0`
 
-Reads one or more restraints (monomer) dictionaries, the same as File > Import CIF dictionary. A wildcard loads every match.
+Draws a ribbon (cartoon) representation of the whole model, coloured by chain. With no model number, acts on the active model.
 
-### `load /path/to/model.cif`
+### `show hydrogens`
 
-Load coordinate, map or MTZ file(s) from a path or wildcard.
+Show hidden atoms again.
 
-Examples:
+Draws again every hidden atom of the models in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
-- `load /path/to/model.cif`
-- `load ~/structures/4hhb.pdb`
-- `load /path/to/*.pdb`
-- `load /path/to/data.mtz`
+### `show surface`
 
-Loads a file from disk by path, choosing the reader from the extension: coordinates (.pdb, .ent, .cif, .mmcif, .pdbx), a map (.map, .ccp4, .mrc) or reflection data (.mtz). A trailing .gz is handled, and a wildcard (e.g. '*.pdb') loads every matching file. For a restraints dictionary use 'load dictionary'; to fetch from an online database by accession code use 'fetch'.
-
-
-## Help
-
-### `help`
-
-List the available commands, grouped by category.
-
-
-## Labels
-
-### `clear labels`
-
-Remove all atom labels.
+Show a molecular surface of a model.
 
 Examples:
 
-- `clear labels`
-- `remove all labels`
+- `show surface`
+- `show surface for model 0`
+
+Draws a molecular surface for the whole model, coloured by chain. With no model number, acts on the active model.
+
+### `show symmetry`
+
+Show symmetry-related molecules.
+
+### `spin`
+
+Toggle spinning the view.
+
+Toggles idle spinning; issue again to stop.
+
+### `fullscreen`
+
+Toggle fullscreen mode.
+
+Toggles fullscreen; issue again to leave fullscreen.
 
 
-## Ligand
+## Rendering
+
+### `set ambient occlusion on`
+
+Turn screen-space ambient occlusion on or off.
+
+Examples:
+
+- `set ambient occlusion on`
+- `ambient occlusion off`
+
+Screen-space ambient occlusion: darkens crevices and contact regions, giving strong shape and depth. One of the biggest wins for a figure.
+
+### `set ambient occlusion bias to 0.05`
+
+Set the ambient-occlusion (SSAO) bias.
+
+Bias that suppresses self-occlusion speckling; small values (~0.02-0.1). Raise it if flat surfaces look noisy.
+
+### `set ambient occlusion blur to 2`
+
+Set the ambient-occlusion blur size.
+
+Blur kernel size applied to the SSAO buffer to hide sampling noise (typical 1-4).
+
+### `set ambient occlusion radius to 0.5`
+
+Set the ambient-occlusion (SSAO) sampling radius.
+
+Examples:
+
+- `set ambient occlusion radius to 0.5`
+- `set ambient occlusion radius 1.0`
+
+The radius (in world units) over which ambient occlusion is sampled. Larger radii shade broader hollows.
+
+### `set ambient occlusion samples to 64`
+
+Set the number of ambient-occlusion kernel samples.
+
+Number of SSAO kernel samples: higher is smoother but slower (typical 32-64).
+
+### `set ambient occlusion strength to 0.6`
+
+Set the ambient-occlusion (SSAO) strength.
+
+Examples:
+
+- `set ambient occlusion strength to 0.6`
+- `set ambient occlusion strength 0.8`
+
+How dark the ambient-occlusion shading gets. ~0.4-0.9 reads well; above ~1.2 looks sooty.
+
+### `set background to black`
+
+Set the background colour, by name or RGB triple.
+
+Examples:
+
+- `set background to black`
+- `background black`
+- `set background white`
+- `set background colour to 0.1 0.1 0.15`
+
+Background colour, by name (e.g. black, white, sky blue) or as three 0-1 RGB values. Black or near-black makes bright models pop; white suits print figures.
+
+### `set bond smoothness to 3`
+
+Set the bond/atom mesh smoothness factor.
+
+Number of sides on the bond cylinders / atom spheres: higher is rounder and smoother (typical 1-4). Raise it for a close-up figure.
+
+### `set brightness to 1.1`
+
+Set the post-processing brightness.
+
+Overall image brightness multiplier of the post-process pass (1.0 = unchanged).
+
+### `set depth of field on`
+
+Turn depth-of-field (focus) blur on or off.
+
+Examples:
+
+- `set depth of field on`
+- `depth of field off`
+
+Depth-of-field blur: keeps the focal plane sharp and blurs foreground/background, drawing the eye to the subject.
+
+### `set depth of field distance to 0.5`
+
+Set the depth-of-field focal-plane depth.
+
+Where the focal plane sits in depth (0 = near, 1 = far). Put it on the subject you want sharp.
+
+### `set depth of field strength to 1.0`
+
+Set the depth-of-field blur strength.
+
+How strongly out-of-focus regions are blurred.
+
+### `set fancy lighting on`
+
+Enable or disable the fancy (per-fragment) lighting shader.
+
+Examples:
+
+- `set fancy lighting on`
+- `fancy lighting off`
+
+Turns on Coot's modern per-fragment lighting shader. Most of the other appearance controls (shadows, ambient occlusion, specular highlights) only take visible effect with fancy lighting on.
+
+### `set fog on`
+
+Turn depth-cueing fog on or off.
+
+Examples:
+
+- `set fog on`
+- `fog off`
+
+Depth-cueing fog: fades distant atoms into the background so the eye reads depth. Good for thick views; can wash out a thin one.
+
+### `set gamma to 1.0`
+
+Set the post-processing gamma.
+
+Gamma of the post-process pass (1.0 = unchanged; >1 lifts midtones, <1 deepens them).
+
+### `set model specular to 0.5 128`
+
+Set a model's specular strength and (optionally) shininess.
+
+Examples:
+
+- `set model specular to 0.5 128`
+- `set specular for model 0 to 0.3`
+
+Specular highlight of a model's atoms: STRENGTH (~0-1, how bright the highlight) and optional SHININESS (~8-256, how tight it is). Higher shininess gives a smaller, glossier highlight. With no model number, acts on the active model.
+
+### `set outline on`
+
+Turn the silhouette outline effect on or off.
+
+Examples:
+
+- `set outline on`
+- `outline off`
+
+Draws a dark silhouette outline around objects, for a molecular-illustration / cartoon look.
+
+### `set shadow resolution to 2`
+
+Set the shadow-map resolution multiplier.
+
+Shadow-map resolution multiplier: higher gives crisper shadows at a memory/speed cost (typical 1-4).
+
+### `set shadow softness to 2`
+
+Set the shadow-edge softness.
+
+Softness of shadow edges (typical 1-3): higher is softer, more diffuse shadows.
+
+### `set shadow strength to 0.5`
+
+Set the cast-shadow strength.
+
+How dark cast shadows are (0 = none, ~0.4-0.7 is a natural figure look, 1 = very dark).
+
+
+## Go to
+
+### `centre at 12.0 4.5 -3.2`
+
+Centre the view on an x, y, z position.
+
+Centres the view on the given orthogonal coordinates.
+
+### `go to blob 1`
+
+Centre the view on a blob from the last 'find blobs' result.
+
+Centres the view on one of the blobs from the most recent 'find blobs' command, numbered from 1 (largest first). Run 'find blobs' first to populate the list.
+
+### `go to clash 1`
+
+Centre and zoom on one clash from the last clash search.
+
+Frames one of the clashes found by the most recent 'check clashes' OR 'validate anomalies', numbered from 1 (largest first). Unlike going to a residue, this fits BOTH clashing residues in the view - a clash is a relationship between two things and you cannot judge it while one of them is off screen. Either command populates the list, so there is no need to re-run the clash search if you have already validated.
+
+### `next residue`
+
+Centre on the next residue.
+
+Examples:
+
+- `next residue`
+- `next`
+
+Centres on the next residue after the active one (like the space bar). The active residue is the one at the centre of the screen.
+
+### `previous residue`
+
+Centre on the previous residue.
+
+Examples:
+
+- `previous residue`
+- `previous`
+
+Centres on the residue before the active one (like shift-space). The active residue is the one at the centre of the screen.
+
+### `go to pocket`
+
+Centre on a selection and zoom out until all of it is on screen.
+
+Examples:
+
+- `go to pocket`
+- `go to the selection`
+- `go to residues near the ligand`
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+
+## Select
+
+### `add A50 to the selection`
+
+Add atoms to a selection.
+
+Examples:
+
+- `add A50 to the selection`
+- `add waters near the ligand to pocket`
+
+With 'the selection', adds to the current selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `clear selections`
+
+Forget every named selection.
+
+### `create selection called site with residues near the ligand`
+
+Create a named selection.
+
+Examples:
+
+- `create selection called site with residues near the ligand`
+- `create a selection called pocket from A40 to A50 and the ligand`
+
+Stores the atoms under the name, makes it the current selection and highlights it. The name can then be used wherever a selection is accepted. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except' removes; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `describe pocket`
+
+Describe what a selection contains.
+
+Examples:
+
+- `describe pocket`
+- `describe waters near the ligand`
+
+A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `deselect site`
+
+Forget a named selection.
+
+Examples:
+
+- `deselect site`
+- `deselect`
+
+With no name, forgets the current selection. The atoms are not changed.
+
+### `grow the selection by 3 Å`
+
+Grow a selection by whole residues within a distance.
+
+Examples:
+
+- `grow the selection by 3 Å`
+- `grow pocket by 2`
+
+Adds every residue with an atom within the distance of the selection.
+
+### `invert the selection`
+
+Select everything that isn't selected, and nothing that is.
+
+Examples:
+
+- `invert the selection`
+- `invert pocket`
+
+### `list selections`
+
+List the named selections.
+
+### `name this selection pocket`
+
+Give the current selection a name.
+
+Keeps the current selection (for example one picked with Ctrl-click) under a name.
+
+### `remove A50 from the selection`
+
+Remove atoms from a selection.
+
+Examples:
+
+- `remove A50 from the selection`
+- `remove hydrogens from pocket`
+
+Only changes the selection; the atoms stay in the model. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `select residues near the ligand`
+
+Select atoms and highlight them.
+
+Examples:
+
+- `select residues near the ligand`
+- `select chain A side chains`
+- `select Ramachandran outliers in chain B`
+
+Replaces the current unnamed selection (sele) and highlights it. Use 'create selection called NAME with ...' to keep a selection under a name. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except' removes; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+
+### `set selection mode residues`
+
+Choose whether a Ctrl-click selects atoms, residues or chains.
+
+Examples:
+
+- `set selection mode residues`
+- `set selection mode atoms`
+
+What a Ctrl-click in the graphics adds to or removes from the current selection.
+
+### `what is selected`
+
+Describe the current selection in words.
+
+
+## Build & edit
+
+### `add altconf A72`
+
+Add alternate conformations to residues.
+
+Examples:
+
+- `add altconf A72`
+- `add altconf`
+
+Adds an alternate conformer to every residue of the selection. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `add monomer SO4 here`
+
+Add a monomer (by 3-letter code) at the screen centre.
+
+Examples:
+
+- `add monomer SO4 here`
+- `add monomer GOL`
+
+Fetches the named monomer from the dictionary and moves it to the screen centre. Use "add water" for a single water atom, and "fit ligand" to search for it in the density instead.
+
+### `add OXT to A89`
+
+Add terminal OXT atoms to residues.
+
+Examples:
+
+- `add OXT to A89`
+- `add OXT to C-termini`
+- `add OXT`
+
+Adds a terminal OXT oxygen to every residue of the selection (usually chain C-termini). Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `add terminal residue to A89`
+
+Add a terminal residue onto the end of a chain.
+
+Examples:
+
+- `add terminal residue to A89`
+- `add terminal residue`
+- `add terminal residue to A89 as ALA`
+
+Builds a new residue onto the end of a chain, attached to each terminal residue of the selection and fitted against the refinement map. The type defaults to 'auto' (guessed from any sequence); add 'as ALA' to force one. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `add water here`
+
+Add a water at the screen centre.
+
+Examples:
+
+- `add water here`
+- `add water`
+
+Places a water atom at the screen centre (the pointer position), like the 'Place Atom At Pointer' tool.
+
+### `autofit A72`
+
+Auto-fit the best rotamer for residues.
+
+Examples:
+
+- `autofit A72`
+- `autofit rotamer outliers in chain A`
+- `autofit`
+
+Auto-fits the best rotamer for every residue of the selection against the refinement map (open a map first). Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `backrub A89`
+
+Apply a backrub rotamer fit to residues.
+
+Examples:
+
+- `backrub A89`
+- `backrub`
+
+Applies a backrub rotamer fit to every residue of the selection. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `delete pocket`
+
+Delete the atoms of a selection from the model.
+
+Examples:
+
+- `delete pocket`
+- `delete waters within 2 Å of the ligand`
+
+Deletes the selected atoms from the model (undo brings them back); whole residues are deleted as residues. Use 'deselect' to forget a selection instead. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
 ### `fit ligand LIG`
 
@@ -283,9 +824,253 @@ Examples:
 
 - `fit ligand LIG`
 - `fit ligand ATP here`
-- `find ligand NAG into model 0 map 1`
+- `fit ligand NAG into model 0 map 1`
 
 Fits a ligand (by three-letter code) into density, the same as Ligand > Find Ligands. Uses the active model and the refinement map by default. Add 'here' to search only at the current view centre - handy after 'go to blob N'. Returns the molecule numbers of the fitted solutions. To place a monomer at the screen centre without searching, use 'add ligand'.
+
+### `fix rotamer A45`
+
+Auto-fit then backrub side chains, keeping whichever scores best.
+
+Examples:
+
+- `fix rotamer A45`
+- `fix rotamers of rotamer outliers near the ligand`
+- `fix rotamer`
+
+Tries the standard rotamer repair sequence and keeps whichever result is best: score the residue, auto-fit the best rotamer, score again, then apply a backrub and score once more. The conformation with the best score is kept and the others are reverted, so this never leaves the residue worse than it started. 'Best' means: out of rotamer-outlier territory first, then the highest density fit. Needs a refinement map. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `pepflip A89`
+
+Flip the peptides following residues.
+
+Examples:
+
+- `pepflip A89`
+- `pepflip`
+
+Flips the peptide bond following every residue of the selection by 180. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `replace A72 with ALA`
+
+Mutate residues to another type.
+
+Examples:
+
+- `replace A72 with ALA`
+- `replace residues 40 to 45 in chain A with GLY`
+- `replace with ALA`
+
+Mutates every residue of the selection to the given (1- or 3-letter) type. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `undo`
+
+Undo the last action.
+
+Undoes the last modification.
+
+
+## Refine
+
+### `refine b-factors`
+
+Refine the atomic B-factors (ADPs) of a selection's residues.
+
+Examples:
+
+- `refine b-factors`
+- `refine b-factors of A40 to A50`
+- `refine b-factors of model 0`
+
+Refines atomic B-factors (ADPs) by the shiftfield method against the reflection data, so the refinement map must come from reflection data. The method works on the whole model; only the selected residues keep their new B-factors and every other atom gets its old one back. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen).
+
+### `refine A45`
+
+Real-space refine a selection's residues.
+
+Examples:
+
+- `refine A45`
+- `refine A40 to A50`
+- `refine chain A`
+- `refine rotamer outliers near the ligand`
+- `refine`
+
+Real-space refines the residues of a selection against the refinement map. One residue or one unbroken stretch is refined as a zone; anything else is refined as a set of residues together. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `refine sphere`
+
+Real-space refine the sphere of residues around a selection.
+
+Examples:
+
+- `refine sphere`
+- `refine sphere around A89`
+- `refine sphere around pocket`
+
+Real-space refines a residue together with everything close to it in space (Coot's sphere refine). Around several residues, refines every residue within 5 A of them. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+### `regularise A45`
+
+Regularise a selection's residues.
+
+Examples:
+
+- `regularise A45`
+- `regularise pocket`
+- `regularise`
+
+Regularises the residues of a selection (geometry only, no map). Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen). More than 50 residues at once asks you to add 'confirm' to the end of the command first.
+
+
+## Check
+
+### `check cis peptides`
+
+Count cis peptide bonds in a model.
+
+Examples:
+
+- `check cis peptides`
+- `check cis peptides of model 1`
+
+Counts cis peptide bonds. Cis peptides before proline are common and usually fine; other cis peptides are worth checking. With no model number, acts on the active model.
+
+### `check clashes`
+
+List steric clashes (atom overlaps) for a model.
+
+Examples:
+
+- `check clashes`
+- `check clashes of model 1`
+
+Lists atom overlaps (steric clashes) with a clash volume above 2 A^3, naming the atom pair involved in each of the worst ones so you can go straight to them. With no model number, acts on the active model.
+
+### `check gln and asn`
+
+Open the Gln/Asn side-chain flip (B-factor outlier) analysis.
+
+Examples:
+
+- `check gln and asn`
+- `check gln and asn outliers`
+
+Opens the Gln/Asn B-factor outlier analysis, flagging glutamine and asparagine side chains that may need a 180 degree flip. With no model number, acts on the active model.
+
+### `check missing atoms`
+
+List residues with missing atoms in a model.
+
+Examples:
+
+- `check missing atoms`
+- `check missing atoms of model 1`
+
+Lists residues that are missing modelled atoms. With no model number, acts on the active model.
+
+### `check non-standard residues`
+
+List non-standard residue types in a model.
+
+Examples:
+
+- `check non-standard residues`
+- `check non-standard residues of model 1`
+
+Lists residue types that are not standard amino acids or water - ligands, modified residues and the like. With no model number, acts on the active model.
+
+### `check ramachandran`
+
+List Ramachandran outliers for a model.
+
+Examples:
+
+- `check ramachandran`
+- `check ramachandran outliers`
+
+Lists residues in improbable regions of the Ramachandran plot (probability below 0.02). With no model number, acts on the active model.
+
+### `check rotamers`
+
+List the least probable rotamers for a model.
+
+Examples:
+
+- `check rotamers`
+- `check rotamer outliers`
+
+Reports the least probable side-chain rotamers (low probability = unusual). With no model number, acts on the active model.
+
+### `check waters`
+
+List highly-coordinated waters (possible ions) in a model.
+
+Examples:
+
+- `check waters`
+- `check highly coordinated waters`
+
+Lists waters with an unusually high number of close contacts (coordination number 5 or more within 3.2 A), which may be misassigned ions. With no model number, acts on the active model.
+
+### `open validation`
+
+Open the interactive validation overlay for a model.
+
+Examples:
+
+- `open validation`
+- `open validation overlay`
+
+Opens Coot's interactive validation overlay (Ramachandran, rotamers, density fit and more) for a model against the active map. With no model number, acts on the active model. With no map number, acts on the active map.
+
+### `score A45`
+
+Report the rotamer, density fit and clashes of residues.
+
+Examples:
+
+- `score A45`
+- `score residues near the ligand`
+- `score residue`
+
+Reports how good one residue looks right now: its rotamer probability (with the outlier threshold), its density fit against the refinement map, and its clash volume. Use it before and after a fit to see whether the fit helped. Takes any selection (A45, A40 to A50, chain A, rotamer outliers near the ligand); with none, the active residue (the one at the centre of the screen).
+
+### `difference map peaks`
+
+Mark peaks in the difference map (missing/wrong density).
+
+Examples:
+
+- `difference map peaks`
+- `difference map peaks above 4 sigma`
+
+Marks peaks in the Fo-Fc difference map - candidate sites for missing atoms, waters or ligands, and for parts of the model in wrong density. Uses a 4 sigma cut-off by default. Needs a difference map to be loaded. With no model number, acts on the active model.
+
+### `validate anomalies`
+
+Summarise model outliers (Ramachandran, clashes, C-beta, chirals).
+
+Examples:
+
+- `validate anomalies`
+- `validate anomalies of model 1`
+
+Summarises geometry outliers - Ramachandran improbables, atom overlaps (clashes), C-beta deviations and chiral volume errors - as text. With no model number, acts on the active model.
+
+### `find blobs`
+
+Summarise unmodelled density blobs (candidate build sites).
+
+Examples:
+
+- `find blobs`
+- `find unmodelled blobs`
+- `find blobs above 3 sigma`
+- `find blobs in map 2 above 3 sigma`
+- `find blobs above 3 sigma in map 2`
+
+Lists peaks of density not accounted for by the model - candidate sites for waters, ligands or unbuilt residues. The search masks out density within 1.9 A of the model and finds the peaks left over. Defaults match Coot's Find Blobs dialog: the first loaded map, at Coot's find-waters cut-off (1.4 sigma unless changed). Name another map with 'in map N' (e.g. the difference map) or a threshold with 'above 3 sigma'.
 
 
 ## Maps
@@ -319,7 +1104,7 @@ Set a map's contour level in sigma.
 Examples:
 
 - `contour map 1 to 1.5 sigma`
-- `contour to 1.2 rmsd`
+- `contour to 1.2 sigma`
 
 Sets the contour level in sigma (map RMSD units). With no map number, acts on the active map.
 
@@ -334,385 +1119,19 @@ Examples:
 
 Marks the map as a difference map (green/red, contoured either side of zero). With no map number, acts on the active map.
 
-### `make a smoother copy of map 1`
+### `smooth map 1 by 2`
 
 Make a smoother (finer-sampled) copy of a map.
 
 Examples:
 
-- `make a smoother copy of map 1`
 - `smooth map 1 by 2`
 - `smooth map`
 
 Interpolates the map onto a finer grid, making a new map molecule and leaving the original alone. The factor multiplies the existing grid sampling (the default is 1.25, as in Calculate -> Map Tools); larger factors are smoother and use more memory. Unlike 'set map sampling rate' this acts on a map that is already loaded, but it interpolates the existing grid rather than re-transforming the structure factors, so it adds no real detail. With no map number, acts on the active map.
 
 
-## Model editing
-
-### `add altconf A/72`
-
-Add an alternate conformation to a residue.
-
-Examples:
-
-- `add altconf A/72`
-- `add alt conf A 72`
-- `add altconf`
-
-Adds an alternate conformer to the named residue. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-### `add solvent SO4 here`
-
-Add a monomer (by 3-letter code) at the screen centre.
-
-Examples:
-
-- `add solvent SO4 here`
-- `add ligand GOL`
-
-Fetches the named monomer from the dictionary and moves it to the screen centre. Use "add water" for a single water atom, and "fit ligand" to search for it in the density instead.
-
-### `add OXT to A/89`
-
-Add a terminal OXT atom to a residue.
-
-Examples:
-
-- `add OXT to A/89`
-- `add OXT to A 89`
-- `add OXT`
-
-Adds a terminal OXT oxygen to a residue (usually a chain's C-terminus). With no residue named, acts on the active residue (the one at the centre of the screen); with no model number, the active model.
-
-### `add terminal residue to A/89`
-
-Add a terminal residue onto the end of a chain.
-
-Examples:
-
-- `add terminal residue to A/89`
-- `add terminal residue`
-- `add terminal residue to A 89 as ALA`
-
-Builds a new residue onto the end of a chain, attached to the named terminal residue and fitted against the refinement map. The type defaults to 'auto' (guessed from any sequence); add 'as ALA' to force one. With no residue named, acts on the active residue; with no model number, the active model.
-
-### `add water here`
-
-Add a water at the screen centre.
-
-Examples:
-
-- `add water here`
-- `add water`
-
-Places a water atom at the screen centre (the pointer position), like the 'Place Atom At Pointer' tool.
-
-### `autofit A/72`
-
-Auto-fit the best rotamer for a residue.
-
-Examples:
-
-- `autofit A/72`
-- `auto-fit rotamer A 72`
-- `autofit`
-
-Auto-fits the best rotamer for the residue against the refinement map (open a map first). With no residue named, acts on the active residue (the one at the centre of the screen).
-
-### `backrub rotamer A/89`
-
-Apply a backrub rotamer fit to a residue.
-
-Examples:
-
-- `backrub rotamer A/89`
-- `backrub A 89`
-- `backrub rotamer`
-
-Applies a backrub rotamer fit to the named residue. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-### `delete residue A/72`
-
-Delete a single residue.
-
-Examples:
-
-- `delete residue A/72`
-- `delete residue A 72`
-- `delete residue`
-
-Deletes the named residue. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-### `pepflip A/89`
-
-Flip the peptide following a residue.
-
-Examples:
-
-- `pepflip A/89`
-- `pep flip A 89`
-- `pepflip`
-
-Flips the peptide bond following the named residue by 180. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-### `replace residue A/72 with ALA`
-
-Mutate a residue to another type.
-
-Examples:
-
-- `replace residue A/72 with ALA`
-- `mutate residue A 72 to GLY`
-- `mutate residue to ALA`
-
-Mutates the residue to the given (1- or 3-letter) type. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-
-## Models
-
-### `merge model 1 and model 2`
-
-Merge one model into another.
-
-Merges the second model into the first, so the combined model keeps the first model's number.
-
-### `superpose model 0 onto model 1`
-
-Superpose one model onto another (SSM).
-
-Examples:
-
-- `superpose model 0 onto model 1`
-- `superpose model 0 onto model 1 in place`
-
-Superposes the source model onto the target (reference) model by secondary-structure matching (SSM). By default a superposed copy is made, leaving the source model untouched; add 'in place' to move the source model itself instead.
-
-
-## Navigation
-
-### `centre at 12.0 4.5 -3.2`
-
-Centre the view on an x, y, z position.
-
-Centres the view on the given orthogonal coordinates.
-
-### `go to A 45`
-
-Centre the view on a chain/residue.
-
-Examples:
-
-- `go to A 45`
-- `centre on A/45`
-- `go to model 0 B 12`
-
-Centres on the given chain/residue, picking a sensible atom (CA for protein, P/C1' for nucleotides, and so on) so it works for waters, ligands and nucleic acids too. With no model number, acts on the active model. Chain and residue may be separated by a space or a slash.
-
-### `next residue`
-
-Centre on the next residue.
-
-Examples:
-
-- `next residue`
-- `next`
-- `forward residue`
-
-Centres on the next residue after the active one (like the space bar). The active residue is the one at the centre of the screen.
-
-### `previous residue`
-
-Centre on the previous residue.
-
-Examples:
-
-- `previous residue`
-- `prev`
-- `back residue`
-
-Centres on the residue before the active one (like shift-space). The active residue is the one at the centre of the screen.
-
-
-## Refinement
-
-### `refine`
-
-Real-space refine the active residue.
-
-Examples:
-
-- `refine`
-- `refine active residue`
-- `refine here`
-
-Real-space refines the active residue (the one at the centre of the screen) against the refinement map.
-
-### `refine b factors`
-
-Refine the atomic B-factors (ADPs) of a model.
-
-Examples:
-
-- `refine b factors`
-- `refine b-factors of model 0`
-- `refine adps`
-
-Refines the atomic B-factors (ADPs) of the whole model using the shiftfield method, against the reflection data. Needs a map with reflection data set as the refinement map (unlike real-space refinement, this is a whole-molecule reciprocal-space step). With no model number, acts on the active model.
-
-### `refine chain A`
-
-Real-space refine an entire chain.
-
-Examples:
-
-- `refine chain A`
-- `refine chain B`
-
-Real-space refines a whole chain (its full residue range) against the refinement map. With no model number, acts on the active model.
-
-### `refine A 45 to 50`
-
-Real-space refine a range of residues.
-
-Examples:
-
-- `refine A 45 to 50`
-- `refine A/45-50`
-- `real space refine A 100 to 105`
-
-Real-space refines the given residue range against the refinement map. With no model number, acts on the active model.
-
-### `refine A 45`
-
-Real-space refine a single residue.
-
-Examples:
-
-- `refine A 45`
-- `refine A/45`
-- `refine residue B 12`
-
-Real-space refines a single residue against the refinement map. With no model number, acts on the active model.
-
-### `refine sphere A/89`
-
-Real-space refine the sphere around a residue.
-
-Examples:
-
-- `refine sphere A/89`
-- `refine sphere A 89`
-- `refine sphere`
-
-Real-space refines the sphere of atoms around the named residue against the refinement map. With no residue named, acts on the active residue (the one at the centre of the screen).
-
-
-## Representation
-
-### `colour carbons coloured`
-
-Use element-coloured carbons for a model.
-
-Examples:
-
-- `colour carbons coloured`
-- `coloured carbons`
-- `coloured carbons for model 0`
-
-Uses per-element carbon colouring. With no model number, acts on the active model.
-
-### `colour carbons grey`
-
-Use grey carbon colours for a model.
-
-Examples:
-
-- `colour carbons grey`
-- `grey carbons`
-- `grey carbons for model 0`
-
-Uses grey for carbon atoms. With no model number, acts on the active model.
-
-### `hide ribbons`
-
-Hide the ribbon representation of a model.
-
-Examples:
-
-- `hide ribbons`
-- `hide ribbons for model 0`
-
-Removes the ribbon representation added by 'show ribbons'. With no model number, acts on the active model.
-
-### `hide surface`
-
-Hide the molecular surface of a model.
-
-Examples:
-
-- `hide surface`
-- `hide surface for model 0`
-
-Removes the molecular surface added by 'show surface'. With no model number, acts on the active model.
-
-### `hide symmetry`
-
-Hide symmetry-related molecules.
-
-### `show ribbons`
-
-Show a ribbon representation of a model.
-
-Examples:
-
-- `show ribbons`
-- `show ribbons for model 0`
-
-Draws a ribbon (cartoon) representation of the whole model, coloured by chain. With no model number, acts on the active model.
-
-### `show surface`
-
-Show a molecular surface of a model.
-
-Examples:
-
-- `show surface`
-- `show surface for model 0`
-
-Draws a molecular surface for the whole model, coloured by chain. With no model number, acts on the active model.
-
-### `show symmetry`
-
-Show symmetry-related molecules.
-
-
-## Selections
-
-### `add A50 to the selection`
-
-Add atoms to a selection.
-
-Examples:
-
-- `add A50 to the selection`
-- `add waters near the ligand to pocket`
-
-With 'the selection', adds to the current selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-### `clear selections`
-
-Forget every named selection.
-
-### `colour pocket red`
-
-Colour the atoms of a selection.
-
-Examples:
-
-- `colour pocket red`
-- `colour chain B side chains orange`
-
-Switches the model to user-defined colours. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+## Files & models
 
 ### `copy pocket to a new model`
 
@@ -720,119 +1139,127 @@ Copy a selection into a new model.
 
 A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
-### `create selection called site with residues near the ligand`
+### `delete all`
 
-Create a named selection.
+Ask to confirm closing every loaded map and model.
 
-Examples:
+Asks for confirmation before closing every loaded map and model. Type 'delete all confirm' to go ahead.
 
-- `create selection called site with residues near the ligand`
-- `make a selection called pocket from A40 to A50 and the ligand`
+### `delete all confirm`
 
-Stores the atoms under the name, makes it the current selection and highlights it. The name can then be used wherever a selection is accepted. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except', 'without' and 'but not' remove; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+Close every loaded map and model (confirmed).
 
-### `delete pocket`
+Confirms and carries out 'delete all', closing every loaded map and model.
 
-Delete the atoms of a selection from the model.
+### `delete map 1`
 
-Examples:
+Delete (close) a map.
 
-- `delete pocket`
-- `delete waters within 2 Å of the ligand`
+Closes the given map, freeing its molecule number.
 
-Deletes the selected atoms from the model (undo brings them back); whole residues are deleted as residues. Use 'deselect' to forget a selection instead. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+### `delete model 0`
 
-### `describe pocket`
+Delete (close) a model.
 
-Describe what a selection contains.
+Closes the given model, freeing its molecule number.
 
-Examples:
+### `delete molecule 2`
 
-- `describe pocket`
-- `what is in pocket`
-- `count waters near the ligand`
+Delete (close) a molecule of either kind.
 
-A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+Closes the given molecule (map or model) by number.
 
-### `deselect site`
+### `fetch 3GP`
 
-Forget a named selection.
+Fetch a monomer from the CCD dictionary.
 
 Examples:
 
-- `deselect site`
-- `clear the selection`
+- `fetch 3GP`
+- `fetch monomer ATP`
 
-With no name, forgets the current selection. The atoms are not changed.
+Fetches a monomer (by 3-letter code) from the CCD dictionary. Four-or-more character codes are treated as PDB accessions.
 
-### `grow the selection by 3 Å`
+### `fetch 1abc`
 
-Grow a selection by whole residues within a distance.
-
-Examples:
-
-- `grow the selection by 3 Å`
-- `grow pocket by 2`
-
-Adds every residue with an atom within the distance of the selection.
-
-### `hide waters`
-
-Hide the atoms of a selection.
+Fetch coordinates from the PDBe.
 
 Examples:
 
-- `hide waters`
-- `hide hydrogens in chain A`
+- `fetch 1abc`
+- `fetch pdb 4hhb`
 
-Stops drawing the selected atoms; 'show' with the same selection brings back every hidden atom of those models. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+Fetches coordinates from the PDBe. Add "and map" to also fetch maps, or "from pdb-redo" for the re-refined version.
 
-### `invert the selection`
+### `fetch 1abc and map`
 
-Select everything that isn't selected, and nothing that is.
+Fetch coordinates and maps (via EDS).
 
-Examples:
+Fetches coordinates and the 2Fo-Fc / Fo-Fc maps from the Electron Density Server (EDS).
 
-- `invert the selection`
-- `invert pocket`
+### `fetch 1abc from pdb-redo`
 
-### `list selections`
+Fetch a re-refined model and maps from PDB-REDO.
 
-List the named selections.
+Fetches the re-refined model and maps from PDB-REDO.
 
-### `name this selection pocket`
+### `list maps`
 
-Give the current selection a name.
+List the loaded maps.
 
-Keeps the current selection (for example one picked with Ctrl-click) under a name.
+Lists the loaded maps with their molecule number and name, marking which are difference maps.
 
-### `refine pocket`
+### `list models`
 
-Real-space refine the residues of a selection.
+List the loaded models.
 
-Examples:
+Lists the loaded models with their molecule number and name.
 
-- `refine pocket`
-- `refine Ramachandran outliers near the ligand`
+### `load dictionary /path/to/LIG.cif`
 
-Refines every residue with an atom in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-### `regularize pocket`
-
-Regularize the residues of a selection.
-
-Regularizes every residue with an atom in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-### `remove A50 from the selection`
-
-Remove atoms from a selection.
+Load a restraints (monomer) dictionary from a path.
 
 Examples:
 
-- `remove A50 from the selection`
-- `remove hydrogens from pocket`
+- `load dictionary /path/to/LIG.cif`
+- `load dictionary ~/dict/*.cif`
 
-Only changes the selection; the atoms stay in the model. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+Reads one or more restraints (monomer) dictionaries, the same as File > Import CIF dictionary. A wildcard loads every match.
+
+### `load /path/to/model.cif`
+
+Load coordinate, map or MTZ file(s) from a path or wildcard.
+
+Examples:
+
+- `load /path/to/model.cif`
+- `load ~/structures/4hhb.pdb`
+- `load /path/to/*.pdb`
+- `load /path/to/data.mtz`
+
+Loads a file from disk by path, choosing the reader from the extension: coordinates (.pdb, .ent, .cif, .mmcif, .pdbx), a map (.map, .ccp4, .mrc) or reflection data (.mtz). A trailing .gz is handled, and a wildcard (e.g. '*.pdb') loads every matching file. For a restraints dictionary use 'load dictionary'; to fetch from an online database by accession code use 'fetch'.
+
+### `load tutorial`
+
+Load the tutorial model and data, with updating maps switched on.
+
+Examples:
+
+- `load tutorial`
+- `load tutorial model and data`
+
+Loads the bundled tutorial dataset, the same as File > Open Tutorial. Both the model AND its data are always loaded - there is no way to get one without the other, and all the phrasings ('load tutorial', 'load tutorial model', 'load tutorial data') do exactly the same thing. You end up with three molecules: the model (tutorial-modern), a 2Fo-Fc map and an Fo-Fc difference map, both computed from the bundled MTZ. The 2Fo-Fc map carries the reflection data and becomes the refinement map, so refinement and rotamer fitting work straight away. Auto-updating maps are then switched on, so both maps recompute as you edit the model; turn that off again with 'set updating maps off'.
+
+### `merge model 2 into model 0`
+
+Merge models into a base model.
+
+Examples:
+
+- `merge model 2 into model 0`
+- `merge models 2 and 3 into model 0`
+
+Copies the listed models into the base model (the one after 'into'), which keeps its number; the merged models stay loaded as they were.
 
 ### `save pocket as pocket.pdb`
 
@@ -845,181 +1272,50 @@ Examples:
 
 Writes PDB or mmCIF by the file extension. The selection must be in one model. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
 
-### `select residues near the ligand`
+### `superpose model 0 onto model 1`
 
-Select atoms and highlight them.
+Superpose a copy of one model onto another (SSM).
 
-Examples:
+Superposes the source model onto the target (reference) model by secondary-structure matching (SSM). By default a superposed copy is made, leaving the source model untouched; add 'in place' to move the source model itself instead.
 
-- `select residues near the ligand`
-- `select chain A side chains`
-- `select Ramachandran outliers in chain B`
+### `superpose model 0 onto model 1 in place`
 
-Replaces the current unnamed selection (sele) and highlights it. Use 'create selection called NAME with ...' to keep a selection under a name. Things: everything, chain A, chains A and B, residues 40 to 50, A40 to A50, A45, histidines, HIS residues, CA atoms, sulfur atoms, protein, nucleic acid, ligands, waters, ions, hydrogens, main chain, side chains, helices, strands, loops, N-terminus, C-terminus, alternate conformations, this residue, residues on screen, Ramachandran outliers, rotamer outliers, clashes, poorly fitting residues, missing atoms, B-factor above 60, occupancy below 1, model 1. Joining: 'and' between things of the same kind lists them (A45 and A50 is both residues), otherwise it narrows (chain A and side chains); 'or' and commas add; 'except', 'without' and 'but not' remove; brackets group. Nearby: 'residues near X' (within 5 Å, X excluded), 'residues within 4 Å of X', 'chains containing HEM', 'side chains of residues 40 to 50'. Starting with 'residues' or 'chains' gives whole residues or chains. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
+Superpose one model onto another (SSM), moving it in place.
 
-### `set selection mode residues`
-
-Choose whether a Ctrl-click selects atoms, residues or chains.
-
-Examples:
-
-- `set selection mode residues`
-- `set selection mode atoms`
-
-What a Ctrl-click in the graphics adds to or removes from the current selection.
-
-### `show the ligand as sticks`
-
-Draw a selection as sticks, ball and stick, ribbon or surface.
-
-Examples:
-
-- `show the ligand as sticks`
-- `show chain A as ribbon`
-- `show pocket as a surface`
-
-A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-### `show hydrogens`
-
-Show hidden atoms again.
-
-Draws again every hidden atom of the models in the selection. A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-### `what is selected`
-
-Describe the current selection in words.
-
-### `zoom to pocket`
-
-Centre on a selection and zoom to fit it.
-
-Examples:
-
-- `zoom to pocket`
-- `centre on residues near the ligand`
-
-A selection is a name made with 'create selection', or a description such as 'residues near the ligand', 'chain A side chains', 'A45 and A50', 'waters within 3.5 Å of A45', 'Ramachandran outliers in chain B' or a CID like '//A/40-50/CA' or '/0/A/45' (the CID model field is the Coot model number).
-
-## Session
-
-### `close sequence`
-
-Close the sequence view for a model.
-
-Examples:
-
-- `close sequence`
-- `close sequence of model 0`
-
-Closes the sequence view opened by 'open sequence'. With no model number, acts on the active model.
-
-### `list maps`
-
-List the loaded maps.
-
-Lists the loaded maps with their molecule number and name, marking which are difference maps.
-
-### `list models`
-
-List the loaded models.
-
-Examples:
-
-- `list models`
-- `list molecules`
-
-Lists the loaded models with their molecule number and name.
-
-### `load tutorial`
-
-Load the tutorial model and data.
-
-Examples:
-
-- `load tutorial`
-- `load tutorial model and data`
-
-Loads the bundled tutorial model and its data (map coefficients), the same as File > Open Tutorial.
-
-### `open sequence`
-
-Open the sequence view for a model.
-
-Examples:
-
-- `open sequence`
-- `open sequence of model 0`
-
-Opens the sequence view for the model. Close it again with 'close sequence'. With no model number, acts on the active model.
+Moves the source model itself rather than making a superposed copy.
 
 
 ## Settings
 
-### `get bond thickness`
+### `what's the bond thickness`
 
 Report the current default bond thickness.
 
-Examples:
-
-- `get bond thickness`
-- `what is the bond thickness`
-
-### `get contour level`
+### `what's the contour level of map 1`
 
 Report the current contour level of a map.
 
-Examples:
-
-- `get contour level`
-- `what is the contour level of map 1`
-
 With no map number, acts on the active map.
 
-### `get contour step`
+### `what's the contour step`
 
 Report the contour-level scroll step for normal maps.
 
-Examples:
-
-- `get contour step`
-- `what is the contour step`
-
-### `get difference map contour step`
+### `what's the difference map contour step`
 
 Report the contour-level scroll step for difference maps.
 
-Examples:
-
-- `get difference map contour step`
-- `what is the difference map contour step`
-
-### `get font size`
+### `what's the font size`
 
 Report the current on-screen label font size.
 
-Examples:
-
-- `get font size`
-- `what is the font size`
-
-### `get map radius`
+### `what's the map radius`
 
 Report the current map display radius.
 
-Examples:
-
-- `get map radius`
-- `what is the map radius`
-
-### `get map sampling rate`
+### `what's the map sampling rate`
 
 Report the current map sampling rate.
-
-Examples:
-
-- `get map sampling rate`
-- `what is the map sampling rate`
 
 ### `set bond thickness to 4`
 
@@ -1062,7 +1358,7 @@ Set the contour-level scroll step for difference maps.
 Examples:
 
 - `set difference map contour step to 0.1`
-- `set diff map contour step 0.05`
+- `set difference map contour step 0.05`
 
 How much a scroll changes the contour level of a difference map.
 
@@ -1117,209 +1413,30 @@ Stop Coot's auto-updating (sfcalc) maps.
 Turns off auto-updating maps (same as 'set updating maps off'). Coot's auto-updating maps recompute the 2Fo-Fc and difference maps from the reflection data as you edit the model, so density follows the atoms. Needs the refinement map (a map with reflection data attached) and a difference map to be loaded - 'load tutorial' or opening an MTZ provides both. Only one updating-maps session can run at a time.
 
 
-## State
+## Help
 
-### `undo`
+### `clear`
 
-Undo the last action.
+Clear the Command terminal.
 
-Undoes the last modification.
+Empties the Command terminal's output. Your command history (Up and Down) is kept.
 
+### `help find blobs`
 
-## Validation
-
-### `check cis peptides`
-
-Count cis peptide bonds in a model.
+Explain one command in full.
 
 Examples:
 
-- `check cis peptides`
-- `cis peptides`
+- `help find blobs`
+- `help refine`
+- `help find blobs above 3 sigma`
 
-Counts cis peptide bonds. Cis peptides before proline are common and usually fine; other cis peptides are worth checking. With no model number, acts on the active model.
+Give a whole command to see what it does and every way to write it, or its first words to list the commands that start that way.
 
-### `check clashes`
+### `help selections`
 
-List steric clashes (atom overlaps) for a model.
+Show how to describe atoms in selections.
 
-Examples:
+### `help`
 
-- `check clashes`
-- `atom overlaps`
-
-Lists atom overlaps (steric clashes) with a clash volume above 2 A^3. With no model number, acts on the active model.
-
-### `check gln and asn`
-
-Open the Gln/Asn side-chain flip (B-factor outlier) analysis.
-
-Examples:
-
-- `check gln and asn`
-- `gln asn outliers`
-
-Opens the Gln/Asn B-factor outlier analysis, flagging glutamine and asparagine side chains that may need a 180 degree flip. With no model number, acts on the active model.
-
-### `check missing atoms`
-
-List residues with missing atoms in a model.
-
-Examples:
-
-- `check missing atoms`
-- `missing atoms`
-
-Lists residues that are missing modelled atoms. With no model number, acts on the active model.
-
-### `check non-standard residues`
-
-List non-standard residue types in a model.
-
-Examples:
-
-- `check non-standard residues`
-- `non-standard residues`
-
-Lists residue types that are not standard amino acids or water - ligands, modified residues and the like. With no model number, acts on the active model.
-
-### `check ramachandran`
-
-List Ramachandran outliers for a model.
-
-Examples:
-
-- `check ramachandran`
-- `ramachandran outliers`
-
-Lists residues in improbable regions of the Ramachandran plot (probability below 0.02). With no model number, acts on the active model.
-
-### `check rotamers`
-
-List the least probable rotamers for a model.
-
-Examples:
-
-- `check rotamers`
-- `rotamer outliers`
-
-Reports the least probable side-chain rotamers (low probability = unusual). With no model number, acts on the active model.
-
-### `check waters`
-
-List highly-coordinated waters (possible ions) in a model.
-
-Examples:
-
-- `check waters`
-- `highly coordinated waters`
-
-Lists waters with an unusually high number of close contacts (coordination number 5 or more within 3.2 A), which may be misassigned ions. With no model number, acts on the active model.
-
-### `go to blob 1`
-
-Centre the view on a blob from the last 'find blobs' result.
-
-Examples:
-
-- `go to blob 1`
-- `centre on blob 2`
-
-Centres the view on one of the blobs from the most recent 'find blobs' command, numbered from 1 (largest first). Run 'find blobs' first to populate the list.
-
-### `open validation`
-
-Open the interactive validation overlay for a model.
-
-Examples:
-
-- `open validation`
-- `validation overlay`
-
-Opens Coot's interactive validation overlay (Ramachandran, rotamers, density fit and more) for a model against the active map. With no model number, acts on the active model. With no map number, acts on the active map.
-
-### `difference map peaks`
-
-Mark peaks in the difference map (missing/wrong density).
-
-Examples:
-
-- `difference map peaks`
-- `difference map peaks above 4 sigma`
-
-Marks peaks in the Fo-Fc difference map - candidate sites for missing atoms, waters or ligands, and for parts of the model in wrong density. Uses a 4 sigma cut-off by default. Needs a difference map to be loaded. With no model number, acts on the active model.
-
-### `validate anomalies`
-
-Summarise model outliers (Ramachandran, clashes, C-beta, chirals).
-
-Examples:
-
-- `validate anomalies`
-- `find outliers`
-
-Summarises geometry outliers - Ramachandran improbables, atom overlaps (clashes), C-beta deviations and chiral volume errors - as text. With no model number, acts on the active model.
-
-### `find blobs`
-
-Summarise unmodelled density blobs (candidate build sites).
-
-Examples:
-
-- `find blobs`
-- `check unmodelled blobs`
-- `find blobs above 2 sigma`
-
-Lists peaks of density not accounted for by the model - candidate sites for waters, ligands or unbuilt residues. The search masks out density within 1.9 A of the model and finds the peaks left over, so it belongs on a difference (mFo-DFc) map: by default it uses the loaded difference map at a 3.0 sigma cut-off. On a 2mFo-DFc map almost everything is above a low cut-off, so blobs would appear all over - name a map with 'using map N' only if you mean to. Add e.g. 'above 2 sigma' to change the threshold.
-
-
-## View
-
-### `rock`
-
-Toggle rocking the view.
-
-Toggles idle rocking; issue again to stop.
-
-### `background black`
-
-Set the background colour.
-
-Examples:
-
-- `background black`
-- `set background colour to white`
-
-Colour names: black, white, grey, and the other named colours accepted by colour commands.
-
-### `orthographic`
-
-Switch between orthographic and perspective projection.
-
-Examples:
-
-- `orthographic`
-- `perspective view`
-
-### `zoom to 30`
-
-Set the view zoom factor.
-
-Examples:
-
-- `zoom to 30`
-- `set zoom 50`
-
-Larger numbers zoom out. Typical range ~10-100.
-
-### `spin`
-
-Toggle spinning the view.
-
-Toggles idle spinning; issue again to stop.
-
-### `fullscreen`
-
-Toggle fullscreen mode.
-
-Toggles fullscreen; issue again to leave fullscreen.
+List the available commands, grouped by category.

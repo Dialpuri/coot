@@ -23,7 +23,9 @@ Type `help selections` in the Command terminal for a short version of this page.
 - [Validation](#validation)
 - [The current selection and names](#the-current-selection-and-names)
 - [The mouse](#the-mouse)
+- [Tab completion](#tab-completion)
 - [Commands](#commands)
+- [Residue commands](#residue-commands)
 - [Coming from PyMOL](#coming-from-pymol)
 - [Things to watch for](#things-to-watch-for)
 
@@ -33,27 +35,27 @@ Words are case-insensitive. Each line lists the synonyms.
 
 | Atoms | Words |
 |---|---|
-| everything / nothing | `everything`, `all`, `anything` / `nothing`, `none` |
+| everything / nothing | `everything` / `nothing` |
 | a chain | `chain A`, `chains A and B`, `chain A, B` |
 | residue numbers | `residue 45`, `residues 40 to 50`, `residues 40-50`, `residues 40, 42 and 45` |
 | residue types | `histidines`, `glycine`, `HIS residues`, `residues named HIS and TYR`, or a residue name on its own (`HEM`, `HOH`) |
 | atom names | `CA atoms`, `atoms named CA and CB` |
 | elements | `sulfur atoms`, `zinc`, `oxygen`, `element S` |
 | protein | `protein` |
-| nucleic acid | `nucleic acid`, `DNA`, `RNA` |
+| nucleic acid | `nucleic acid` |
 | protein or nucleic acid | `polymer` |
-| ligands | `ligands`, `the ligand`, `organic` |
-| waters | `waters`, `solvent` |
-| ions | `ions`, `metals` (single-atom non-water residues) |
+| ligands | `ligands`, `the ligand` |
+| waters | `waters` |
+| ions | `ions` (single-atom non-water residues) |
 | HETATM records | `hetatm` |
 | hydrogens | `hydrogens` |
-| main chain | `main chain`, `backbone` (N CA C O OXT HA, and the nucleic acid sugar-phosphate) |
+| main chain | `main chain` (N CA C O OXT HA, and the nucleic acid sugar-phosphate) |
 | side chains | `side chains` (polymer atoms that aren't main chain) |
 | secondary structure | `helices`, `strands`, `loops` (calculated when the model has none) |
 | chain ends | `N-terminus`, `N-termini`, `C-terminus`, `C-termini` (first or last protein or nucleic acid residue of each chain) |
-| alternate conformations | `alternate conformations`, `alt confs` (whole residues with any alt conf atom) |
-| the residue at the screen centre | `this residue`, `here`, `active` |
-| what is on screen | `residues on screen`, `visible` (needs the graphics window) |
+| alternate conformations | `alternate conformations` (whole residues with any alt conf atom) |
+| the residue at the screen centre | `this residue` |
+| what is on screen | `residues on screen` (needs the graphics window) |
 | a model | `model 1`, `models 0 and 1` (the Coot molecule number) |
 | the current selection | `the selection`, `the current selection` |
 | a named selection | its name, e.g. `pocket` |
@@ -70,7 +72,7 @@ Residues can be written any of these ways:
 | Written | Means |
 |---|---|
 | `A45`, `A/45` | residue 45 of chain A |
-| `A 45` | the same, but only when it is the whole selection |
+| `A 45`, `A 45 to 50` | the same, but only when it is the whole selection and the chain is a letter |
 | `A/45/CB` | atom CB of A45 |
 | `A40 to A50`, `A40 to 50`, `A/40-50` | a range in one chain |
 | `//A/40-50/CA` | any mmdb CID, including atom lists (`//A/45/CA,CB`) and insertion codes (`//A/45.B`) |
@@ -85,8 +87,8 @@ Without a model number, a selection covers every loaded model.
 | `and` between things of the **same kind** | lists them: both are selected | `A45 and A50`, `chain A and chain B`, `HIS and TYR residues` |
 | `and` between different kinds | narrows | `chain A and side chains` |
 | no word at all | the same as `and` | `chain A side chains`, `histidines in chain B` |
-| `or`, `,`, `plus` | adds | `ligands or ions`, `A45, A50` |
-| `except`, `without`, `but not`, `excluding` | removes everything after it | `everything except waters and ions` |
+| `or`, `,` | adds | `ligands or ions`, `A45, A50` |
+| `except` | removes everything after it | `everything except waters and ions` |
 | `not` | inverts the next thing | `not protein` |
 | `( )` | groups | `chain A and (helices or ligands)` |
 
@@ -104,7 +106,7 @@ Filler words are ignored: `the`, `an`, `that`, `which`, `is`, `are`. So
 
 | Phrase | Selects |
 |---|---|
-| `X near Y`, `X close to Y`, `X next to Y`, `X around Y` | atoms of X within 5 Å of Y, **not counting Y itself** |
+| `X near Y` | atoms of X within 5 Å of Y, **not counting Y itself** |
 | `X within 4 Å of Y` | atoms of X within 4 Å of Y, **including Y** (`4 Å`, `4A`, `4 A`, `4 angstroms` or just `4`) |
 | `X containing Y`, `X with Y` | X wherever it overlaps Y |
 | `X in Y`, `X of Y`, `X from Y` | X narrowed to Y |
@@ -113,6 +115,8 @@ Filler words are ignored: `the`, `an`, `that`, `which`, `is`, `are`. So
 thing. So `residues near A50 in model 0` means (residues near A50) in model 0,
 and `residues near the side chains of A45` means residues near (A45's side
 chains). Brackets give the other reading: `residues near (A50 in model 0)`.
+At the end of a list, `in` and `from` cover the whole list: `A45 and A50 in
+model 1` and `histidines and tyrosines in chain A` select both.
 
 **Starting a phrase with `residues` or `chains` gives whole residues or
 whole chains**:
@@ -129,12 +133,12 @@ side chains of residues 40 to 50
 
 ## Comparisons
 
-For `B-factor` (also `B factor`, `B-factors`, `temperature factor`) and `occupancy`:
+For `B-factor` (also written `B factor`) and `occupancy`:
 
 | Written | Means |
 |---|---|
-| `above 60`, `over 60`, `greater than 60`, `more than 60`, `> 60` | more than 60 |
-| `below 60`, `under 60`, `less than 60`, `< 60` | less than 60 |
+| `above 60`, `> 60` | more than 60 |
+| `below 60`, `< 60` | less than 60 |
 | `at least 60`, `>= 60` / `at most 60`, `<= 60` | inclusive |
 | `between 20 and 40` | 20 to 40 inclusive |
 | `= 1`, `!= 1` | equal / not equal |
@@ -146,11 +150,11 @@ everything else (`refine Ramachandran outliers near the ligand`).
 
 | Phrase | Selects |
 |---|---|
-| `Ramachandran outliers`, `rama outliers` | residues whose Ramachandran probability is below 0.02 |
-| `rotamer outliers`, `bad rotamers` | side chains below the outlier band for their type: 20% (Val Thr Ser Cys Pro), 10% (Phe Tyr Asp Asn His Trp), 5% (Glu Gln Met Ile Leu and others), 2.5% (Lys Arg) |
-| `clashes`, `clashing residues` | residues in a non-H-bond atom overlap larger than 1 Å³ |
-| `poorly fitting residues`, `poor fit` | residues whose mean density at their atoms is below 1.5 × the map rmsd (needs a refinement map) |
-| `residues with missing atoms`, `incomplete residues` | residues missing atoms from their dictionary |
+| `Ramachandran outliers` | residues whose Ramachandran probability is below 0.02 |
+| `rotamer outliers` | side chains below the outlier band for their type: 20% (Val Thr Ser Cys Pro), 10% (Phe Tyr Asp Asn His Trp), 5% (Glu Gln Met Ile Leu and others), 2.5% (Lys Arg) |
+| `clashes` | residues in a non-H-bond atom overlap larger than 1 Å³ |
+| `poorly fitting residues` | residues whose mean density at their atoms is below 1.5 × the map rmsd (needs a refinement map) |
+| `residues with missing atoms` | residues missing atoms from their dictionary |
 
 ## The current selection and names
 
@@ -177,6 +181,35 @@ everything else (`refine Ramachandran outliers near the ligand`).
 `set selection mode atoms`, `residues` or `chains` changes what a click picks.
 `name this selection pocket` keeps what you picked.
 
+## Tab completion
+
+Tab completes a selection wherever a command takes one, one phrase at a time:
+
+| Typed | Tab offers |
+|---|---|
+| `select ` | common starting words, the ligands in the loaded models, and your named selections |
+| `select ram` | `Ramachandran outliers` |
+| `select chain ` | the chain IDs in the loaded models |
+| `select residues ` | `near`, `within`, `containing`, `named`, `in`, `of` |
+| `select residues within 4 ` | `Å`, `of` |
+| `select B-factor ` | `above`, `below`, `between`, `at least`, `at most` |
+| `select residues named ` | the residue names in the loaded models |
+| `add waters to ` | your named selections and `the selection` |
+| `show the ligand as ` | `sticks`, `ball-and-stick`, `ribbon`, `surface` |
+
+Amino-acid and element names (`histidines`, `zinc`) appear as soon as you type their first letter.
+
+Tab after `go to blob ` or `go to clash ` lists the blobs or clashes found by the last
+`find blobs` or `check clashes`, with their size and position.
+
+The options are coloured by what they are: command words in the normal text colour, selection
+words in green, things in your models (chain IDs, residue names, model and map numbers) in
+blue, your named selections in purple, and colour names in their own colour.
+
+A command that stops just before a value says what it needs: `refine chain` answers that
+`chain` on its own would be everything, and `go to blob` asks for a number from 1 to the
+number of blobs found (or tells you to run `find blobs` first).
+
 ## Commands
 
 | Command | Example |
@@ -187,10 +220,10 @@ everything else (`refine Ramachandran outliers near the ligand`).
 | add / remove | `add A60 to pocket`, `remove hydrogens from the selection` |
 | grow | `grow pocket by 3 Å` (adds whole residues within 3 Å) |
 | invert | `invert the selection` |
-| describe | `what is selected?`, `what is in pocket?`, `count waters near the ligand` |
+| describe | `what's selected?`, `describe pocket`, `describe waters near the ligand` |
 | list | `list selections` |
-| forget | `deselect pocket`, `clear the selection`, `clear selections` |
-| go to | `go to the selection`, `zoom to pocket`, `centre on residues near A50` |
+| forget | `deselect pocket`, `deselect` (the current selection), `clear selections` |
+| go to | `go to the selection`, `go to pocket`, `go to residues near A50` (centres and zooms out until all of it is on screen) |
 | colour | `colour pocket red` |
 | draw | `show the ligand as sticks`, `show chain A as ribbon`, `show pocket as a surface` |
 | hide / show atoms | `hide waters`, `show hydrogens` |
@@ -199,9 +232,40 @@ everything else (`refine Ramachandran outliers near the ligand`).
 | copy | `copy pocket to a new model` |
 | save | `save pocket as pocket.pdb` (`.cif` writes mmCIF; one model at a time) |
 
+## Residue commands
+
+Every command that works on residues takes a selection. With nothing named it acts
+on the active residue, the one at the centre of the screen.
+
+| Command | Example |
+|---|---|
+| refine | `refine`, `refine A45`, `refine A40 to A50`, `refine rotamer outliers near the ligand` |
+| regularise | `regularise A45`, `regularise pocket` |
+| refine sphere | `refine sphere`, `refine sphere around A89` (Coot's sphere refine; around several residues, every residue within 5 Å of them) |
+| fix rotamer | `fix rotamer A45`, `fix rotamers of rotamer outliers in chain A` |
+| autofit, backrub | `autofit A72`, `autofit rotamer outliers in chain A`, `backrub A89` |
+| pepflip | `pepflip A41` |
+| replace | `replace A41 with ALA`, `replace residues 60 to 61 in chain A with GLY` |
+| add | `add altconf to A20`, `add OXT to C-termini`, `add terminal residue to A93 as ALA` |
+| score | `score A45`, `score residues near the ligand` |
+| refine B-factors | `refine b-factors`, `refine b-factors of A40 to A50`, `refine b-factors of model 0` (the method refines the whole model; only the selected residues keep their new B-factors) |
+| go to | `go to A45` (makes it the active residue), `go to A/45/CB`, `go to chain A` |
+| show environment | `show environment of A89` (one residue) |
+| delete | `delete A93`, `delete residue A93` |
+
+Refining one residue or one unbroken stretch (`A40 to A50`, `chain A`) refines it as a
+zone. Anything else (`A40 and A50`, `residues near the ligand`) is refined as one set of
+residues. Fitting tools such as autofit, pepflip and fix rotamer run on each residue in turn.
+
+A command that would change more than 50 residues stops and asks first: add `confirm`
+to the end (`regularise chain A confirm`) to go ahead. `residues`, `atoms` or `chains`
+on their own are an error rather than everything; write `everything` if you mean it.
+
 ## Coming from PyMOL
 
-PyMOL forms are accepted too, but the English forms are clearer.
+Each thing has one English name. PyMOL shorthand and other synonyms (`backbone`,
+`solvent`, `close to`, `over 60` …) are built in but switched off for now, so
+one phrase means one thing. To translate:
 
 | PyMOL | Coot |
 |---|---|
@@ -227,7 +291,5 @@ PyMOL forms are accepted too, but the English forms are clearer.
   selection (the missing word is read as an implied `and`). An unknown word
   is an error that names it.
 - `near` excludes the thing you're near; `within … of` includes it.
-- `around` followed by a number is the PyMOL form (`ligand around 5`): atoms
-  within 5 Å of the ligand, not counting the ligand itself.
 - A bare 3-letter word is read as a residue name only when it is a standard
   residue or appears in a loaded model; otherwise it must be a selection name.

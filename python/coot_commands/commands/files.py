@@ -30,7 +30,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Files"
+CATEGORY = "Files & models"
 
 _COORD_EXTS = (".pdb", ".ent", ".cif", ".mmcif", ".pdbx")
 _MAP_EXTS = (".map", ".ccp4", ".mrc")
@@ -104,13 +104,14 @@ def _load_one(path: str) -> str:
 
 # Restraints dictionary - matched before the generic loader below so an
 # explicit "load dictionary foo.cif" doesn't get read as coordinates.
-@command(r"(?:load|open|read|import) "
-         r"(?:cif )?(?:dict(?:ionary)?|restraints?|monomer(?: library)?|geometry) "
-         r"(?P<path>.+)",
+@command(template="load dictionary {path=.+}",
          examples=["load dictionary /path/to/LIG.cif",
                    "load dictionary ~/dict/*.cif"],
          category=CATEGORY,
          arg_types={"path": ArgType.PATH},
+         synonyms={"load": ["open", "read", "import"],
+                   "dictionary": ["cif dictionary", "dict", "restraints", "restraint",
+                                  "monomer", "monomer library", "geometry"]},
          notes="Reads one or more restraints (monomer) dictionaries, the same "
                "as File > Import CIF dictionary. A wildcard loads every match.")
 def load_dictionary(path: str) -> str:
@@ -127,15 +128,14 @@ def load_dictionary(path: str) -> str:
 # Only fire when the argument looks like a path. This keeps the
 # verbs "open" and "read" from shadowing word commands like "open sequence" /
 # "open validation", and lets "load tutorial" fall through to its own handler.
-@command(r"(?:load|open|read) "
-         r"(?=\S*[/~.*?\[]|\S+\.(?:pdb|ent|cif|mmcif|pdbx|map|ccp4|mrc|mtz)\b)"
-         r"(?P<path>.+)",
+@command(template="load {path=(?=\\S*[/~.*?\\[]).+}",
          examples=["load /path/to/model.cif",
                    "load ~/structures/4hhb.pdb",
                    "load /path/to/*.pdb",
                    "load /path/to/data.mtz"],
          category=CATEGORY,
          arg_types={"path": ArgType.PATH},
+         synonyms={"load": ["open", "read"]},
          notes="Loads a file from disk by path, choosing the reader from the "
                "extension: coordinates (.pdb, .ent, .cif, .mmcif, .pdbx), a "
                "map (.map, .ccp4, .mrc) or reflection data (.mtz). A trailing "

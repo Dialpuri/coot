@@ -21,14 +21,14 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from coot_commands.registry import command
-from coot_commands.types import CommandError
+from coot_commands.types import ArgType, CommandError
 
 try:
     import coot
 except ImportError:
     coot = None
 
-CATEGORY = "Fetch"
+CATEGORY = "Files & models"
 
 
 def _get_ebi() -> Any:
@@ -57,34 +57,34 @@ def _report(code: str, result: Any, what: str) -> str:
     return f"Fetched {code} ({what})"
 
 
-@command(r"fetch (?:pdb[- ]?redo )?(?P<code>\w{4,})(?: from)? pdb[- ]?redo|"
-         r"fetch pdb[- ]?redo (?P<code2>\w{4,})",
-         examples=["fetch 1abc from pdb-redo", "fetch pdb-redo 1abc"],
+@command(template="fetch {code=\\w{4,}} [from] pdb-redo",
+         examples=["fetch 1abc from pdb-redo"],
          category=CATEGORY,
+         arg_types={"code": ArgType.NAME},
          notes="Fetches the re-refined model and maps from PDB-REDO.")
-def fetch_pdb_redo(code: Optional[str] = None, code2: Optional[str] = None) -> str:
+def fetch_pdb_redo(code: str) -> str:
     """Fetch a re-refined model and maps from PDB-REDO."""
-    acc = code if code is not None else code2
-    result = _get_ebi().get_pdb_redo(acc.lower())
-    return _report(acc, result, "PDB-REDO")
+    result = _get_ebi().get_pdb_redo(code.lower())
+    return _report(code, result, "PDB-REDO")
 
 
-@command(r"fetch (?:eds )?maps? (?:for )?(?P<code>\w{4,})|"
-         r"fetch (?:pdb )?(?P<code2>\w{4,}) (?:and|with|\+) maps?",
-         examples=["fetch 1abc and map", "fetch map for 1abc"],
+@command(template="fetch [pdb] {code=\\w{4,}} and map",
+         examples=["fetch 1abc and map"],
          category=CATEGORY,
+         arg_types={"code": ArgType.NAME},
+         synonyms={"and": ["with", "+"], "map": ["maps"]},
          notes="Fetches coordinates and the 2Fo-Fc / Fo-Fc maps from the "
                "Electron Density Server (EDS).")
-def fetch_pdb_and_map(code: Optional[str] = None, code2: Optional[str] = None) -> str:
+def fetch_pdb_and_map(code: str) -> str:
     """Fetch coordinates and maps (via EDS)."""
-    acc = code if code is not None else code2
-    result = _get_ebi().get_eds_pdb_and_mtz(acc.lower())
-    return _report(acc, result, "PDB + map")
+    result = _get_ebi().get_eds_pdb_and_mtz(code.lower())
+    return _report(code, result, "PDB + map")
 
 
-@command(r"fetch (?:pdb )?(?P<code>\w{4,})",
+@command(template="fetch [pdb] {code=\\w{4,}}",
          examples=["fetch 1abc", "fetch pdb 4hhb"],
          category=CATEGORY,
+         arg_types={"code": ArgType.NAME},
          notes="Fetches coordinates from the PDBe. Add \"and map\" to also "
                "fetch maps, or \"from pdb-redo\" for the re-refined version.")
 def fetch_pdb(code: str) -> str:
@@ -93,9 +93,11 @@ def fetch_pdb(code: str) -> str:
     return _report(code, result, "PDB")
 
 
-@command(r"fetch (?:monomer |ligand |pdb )?(?P<code>\w{3})",
+@command(template="fetch [monomer] {code=\\w{3}}",
          examples=["fetch 3GP", "fetch monomer ATP"],
          category=CATEGORY,
+         arg_types={"code": ArgType.NAME},
+         synonyms={"monomer": ["ligand"]},
          notes="Fetches a monomer (by 3-letter code) from the CCD dictionary. "
                "Four-or-more character codes are treated as PDB accessions.")
 def fetch_monomer(code: str) -> str:

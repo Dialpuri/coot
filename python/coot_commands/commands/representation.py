@@ -21,8 +21,7 @@ from __future__ import annotations
 from typing import Optional
 
 from coot_commands.registry import command
-from coot_commands.types import (resolve_model, first_present, ArgType,
-                                 ACTIVE_MODEL_NOTE)
+from coot_commands.types import resolve_model, ArgType, ACTIVE_MODEL_NOTE
 
 try:
     import coot
@@ -30,33 +29,32 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Representation"
+CATEGORY = "Look"
 
 
-@command(r"(?:colou?r )?(?:carbons?|carbon colou?rs?) (?:of model (?P<model>\S+) )?grey|"
-         r"grey carbons?(?: (?:for|of) model (?P<model2>\S+))?",
-         examples=["colour carbons grey", "grey carbons", "grey carbons for model 0"],
+@command(template=["grey carbons", "grey carbons [of|for|in] model {model}"],
+         examples=["grey carbons", "grey carbons for model 0"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "model2": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL},
+         synonyms={"carbons": ["carbon"]},
          notes="Uses grey for carbon atoms. " + ACTIVE_MODEL_NOTE)
-def grey_carbons(model: Optional[str] = None, model2: Optional[str] = None) -> str:
+def grey_carbons(model: Optional[str] = None) -> str:
     """Use grey carbon colours for a model."""
-    imol = resolve_model(first_present(model, model2))
+    imol = resolve_model(model)
     if coot is not None:
         coot.set_use_grey_carbons_for_molecule(imol, 1)
     return f"Using grey carbons for model {imol}"
 
 
-@command(r"(?:colou?r )?(?:carbons?|carbon colou?rs?) (?:of model (?P<model>\S+) )?coloured|"
-         r"colou?red carbons?(?: (?:for|of) model (?P<model2>\S+))?",
-         examples=["colour carbons coloured", "coloured carbons",
-                   "coloured carbons for model 0"],
+@command(template=["coloured carbons", "coloured carbons [of|for|in] model {model}"],
+         examples=["coloured carbons", "coloured carbons for model 0"],
          category=CATEGORY,
-         arg_types={"model": ArgType.MODEL, "model2": ArgType.MODEL},
+         arg_types={"model": ArgType.MODEL},
+         synonyms={"carbons": ["carbon"]},
          notes="Uses per-element carbon colouring. " + ACTIVE_MODEL_NOTE)
-def coloured_carbons(model: Optional[str] = None, model2: Optional[str] = None) -> str:
+def coloured_carbons(model: Optional[str] = None) -> str:
     """Use element-coloured carbons for a model."""
-    imol = resolve_model(first_present(model, model2))
+    imol = resolve_model(model)
     if coot is not None:
         coot.set_use_grey_carbons_for_molecule(imol, 0)
     return f"Using coloured carbons for model {imol}"
@@ -116,10 +114,11 @@ def _hide_rep(imol: int, style: str, label: str) -> str:
     return f"Hiding {label} for model {imol}"
 
 
-@command(r"show ribbons?(?: (?:for|of) model (?P<model>\S+))?$",
+@command(template=["show ribbons", "show ribbons [of|for|in] model {model}"],
          examples=["show ribbons", "show ribbons for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
+         synonyms={"ribbons": ["ribbon"]},
          notes="Draws a ribbon (cartoon) representation of the whole model, "
                "coloured by chain. " + ACTIVE_MODEL_NOTE)
 def show_ribbons(model: Optional[str] = None) -> str:
@@ -128,10 +127,11 @@ def show_ribbons(model: Optional[str] = None) -> str:
     return _show_rep(imol, "Ribbon", "colorRampChainsScheme", "ribbons")
 
 
-@command(r"hide ribbons?(?: (?:for|of) model (?P<model>\S+))?$",
+@command(template=["hide ribbons", "hide ribbons [of|for|in] model {model}"],
          examples=["hide ribbons", "hide ribbons for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
+         synonyms={"ribbons": ["ribbon"]},
          notes="Removes the ribbon representation added by 'show ribbons'. "
                + ACTIVE_MODEL_NOTE)
 def hide_ribbons(model: Optional[str] = None) -> str:
@@ -140,7 +140,8 @@ def hide_ribbons(model: Optional[str] = None) -> str:
     return _hide_rep(imol, "Ribbon", "ribbons")
 
 
-@command(r"show (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?$",
+@command(template=["show surface", "show surface [of|for|in] model {model}"],
+         synonyms={"surface": ["molecular surface"]},
          examples=["show surface", "show surface for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
@@ -152,7 +153,8 @@ def show_surface(model: Optional[str] = None) -> str:
     return _show_rep(imol, "MolecularSurface", "Chain", "molecular surface")
 
 
-@command(r"hide (?:molecular )?surface(?: (?:for|of) model (?P<model>\S+))?$",
+@command(template=["hide surface", "hide surface [of|for|in] model {model}"],
+         synonyms={"surface": ["molecular surface"]},
          examples=["hide surface", "hide surface for model 0"],
          category=CATEGORY,
          arg_types={"model": ArgType.MODEL},
@@ -164,7 +166,7 @@ def hide_surface(model: Optional[str] = None) -> str:
     return _hide_rep(imol, "MolecularSurface", "molecular surface")
 
 
-@command(r"show symmetry",
+@command(template="show symmetry",
          examples=["show symmetry"],
          category=CATEGORY)
 def show_symmetry(**_: Optional[str]) -> str:
@@ -174,7 +176,7 @@ def show_symmetry(**_: Optional[str]) -> str:
     return "Showing symmetry"
 
 
-@command(r"hide symmetry",
+@command(template="hide symmetry",
          examples=["hide symmetry"],
          category=CATEGORY)
 def hide_symmetry(**_: Optional[str]) -> str:

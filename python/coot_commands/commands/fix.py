@@ -24,11 +24,11 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from coot_commands import residues as res_mod
 from coot_commands import scoring
 from coot_commands.registry import command
 from coot_commands.scoring import NO_ROTAMER, ResidueScore, compare, is_better
-from coot_commands.types import (OPT_RES_SPEC, resolve_residue, ArgType,
-                                 CommandError, ACTIVE_RESIDUE_NOTE)
+from coot_commands.types import ArgType, CommandError, CONFIRM_NOTE
 
 try:
     import coot
@@ -36,7 +36,7 @@ except ImportError:
     coot = None
 
 
-CATEGORY = "Fixing"
+CATEGORY = "Build & edit"
 
 
 def _require_refinement_map() -> int:
@@ -58,11 +58,11 @@ class _Attempt:
         self.positions = positions
 
 
-@command(r"(?:fix|sort out|improve) (?:the )?rotamer" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["fix rotamer A/45", "fix rotamer A 45", "fix rotamer"],
+@command(template="fix [the] rotamer|rotamers [of] [{sel}] [{confirm=confirm}]",
+         synonyms={"fix": ["sort out", "improve"]},
+         examples=["fix rotamer A45", "fix rotamers of rotamer outliers near the ligand", "fix rotamer"],
          category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
+         arg_types={"sel": ArgType.SELECTION},
          notes="Tries the standard rotamer repair sequence and keeps whichever "
                "result is best: score the residue, auto-fit the best rotamer, "
                "score again, then apply a backrub and score once more. The "
@@ -70,15 +70,20 @@ class _Attempt:
                "reverted, so this never leaves the residue worse than it "
                "started. 'Best' means: out of rotamer-outlier territory first, "
                "then the highest density fit. Needs a refinement map. "
-               + ACTIVE_RESIDUE_NOTE)
-def fix_rotamer(res: Optional[str] = None,
-                model: Optional[str] = None) -> str:
-    """Auto-fit then backrub a side chain, keeping whichever scores best."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
-    imol_map = _require_refinement_map()
+               + res_mod.RESIDUES_NOTE + " " + CONFIRM_NOTE)
+def fix_rotamer(sel: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Auto-fit then backrub side chains, keeping whichever scores best."""
     if coot is None:
-        return f"Fixed the rotamer of {chain_id}/{res} of model {imol}"
+        return f"Fixed the rotamers of {sel or 'the active residue'}"
+    by_model = res_mod.residues(sel)
+    imol_map = _require_refinement_map()
+    command = f"fix rotamers of {sel}" if sel else "fix rotamer"
+    return (res_mod.check_size(by_model, "fix the rotamers of", command, confirm)
+            or res_mod.each(by_model, lambda imol, chain, resno, ins:
+                            _fix_one(imol, chain, resno, ins, imol_map), "Fixed the rotamers of"))
 
+
+def _fix_one(imol: int, chain_id: str, res: int, ins: str, imol_map: int) -> str:
     name = scoring.residue_name(imol, chain_id, res, ins)
     if not name:
         raise CommandError(f"no residue {chain_id}/{res} in model {imol}")
@@ -140,22 +145,26 @@ def fix_rotamer(res: Optional[str] = None,
             + f". {verdict} Now at {final.describe()}")
 
 
-@command(r"(?:score|measure|check) residue" + OPT_RES_SPEC +
-         r"(?: (?:of |in )?model (?P<model>\S+))?",
-         examples=["score residue A/45", "score residue A 45", "score residue"],
-         category=CATEGORY,
-         arg_types={"res": ArgType.RESIDUE, "model": ArgType.MODEL},
+@command(template="score [residue|residues] [{sel}]",
+         synonyms={"score": ["measure"]},
+         examples=["score A45", "score residues near the ligand", "score residue"],
+         category="Check",
+         arg_types={"sel": ArgType.SELECTION},
          notes="Reports how good one residue looks right now: its rotamer "
                "probability (with the outlier threshold), its density fit "
                "against the refinement map, and its clash volume. Use it "
                "before and after a fit to see whether the fit helped. "
-               + ACTIVE_RESIDUE_NOTE)
-def score_residue(res: Optional[str] = None,
-                  model: Optional[str] = None) -> str:
-    """Report the rotamer, density fit and clashes of one residue."""
-    imol, chain_id, res, ins = resolve_residue(res, model)
+               + res_mod.RESIDUES_NOTE)
+def score_residue(sel: Optional[str] = None) -> str:
+    """Report the rotamer, density fit and clashes of residues."""
     if coot is None:
-        return f"Scored {chain_id}/{res} of model {imol}"
-    if not scoring.residue_name(imol, chain_id, res, ins):
-        raise CommandError(f"no residue {chain_id}/{res} in model {imol}")
-    return scoring.score_residue(imol, chain_id, res, ins).describe()
+        return f"Scored {sel or 'the active residue'}"
+    by_model = res_mod.residues(sel)
+    lines = []
+    for imol, specs in sorted(by_model.items()):
+        for chain, resno, ins in specs[:50]:
+            score = scoring.score_residue(imol, chain, resno, ins).describe()
+            lines.append(score if res_mod.count(by_model) == 1 else f"{res_mod.name((chain, resno, ins))}: {score}")
+    if res_mod.count(by_model) > 50:
+        lines.append(f"... and {res_mod.count(by_model) - 50} more")
+    return "\n".join(lines)

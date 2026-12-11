@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <sstream>
 
 #define ENABLE_NLS
@@ -110,6 +111,12 @@ int count_atoms_in_selection(const std::string &selection) {
 
 namespace {
 
+   std::string grouped(const std::string &expression) {
+      if (expression.find(' ') == std::string::npos) return expression;
+      if (expression.front() == '(' && expression.back() == ')') return expression;
+      return "(" + expression + ")";
+   }
+
    int store_combination(const std::string &name, const std::string &expression,
                          const coot::selection::atom_mask_t &mask) {
       graphics_info_t::set_named_selection(name, expression, mask);
@@ -160,7 +167,7 @@ int add_to_selection(const std::string &name, const std::string &expression) {
    for (auto &item : mask)
       for (std::size_t i=0; i<item.second.size(); i++)
          item.second[i] = item.second[i] || added[item.first][i];
-   return store_combination(name, old_expression + " plus " + expression, mask);
+   return store_combination(name, grouped(old_expression) + " plus " + grouped(expression), mask);
 }
 
 int remove_from_selection(const std::string &name, const std::string &expression) {
@@ -173,7 +180,7 @@ int remove_from_selection(const std::string &name, const std::string &expression
    for (auto &item : mask)
       for (std::size_t i=0; i<item.second.size(); i++)
          item.second[i] = item.second[i] && ! removed[item.first][i];
-   return store_combination(name, old_expression + " except " + expression, mask);
+   return store_combination(name, grouped(old_expression) + " except " + grouped(expression), mask);
 }
 
 int grow_selection(const std::string &name, float distance) {
@@ -186,7 +193,7 @@ int grow_selection(const std::string &name, float distance) {
    coot::selection::atom_mask_t grown;
    if (! selection_mask(within.str(), grown)) return -1;
    std::ostringstream description;
-   description << old_expression << " grown by " << distance << " \xC3\x85";
+   description << grouped(old_expression) << " grown by " << distance << " \xC3\x85";
    return store_combination(name, description.str(), grown);
 }
 
@@ -197,7 +204,7 @@ int invert_selection(const std::string &name) {
    if (! existing_selection(name, mask, old_expression)) return -1;
    for (auto &item : mask)
       item.second.flip();
-   return store_combination(name, "everything except (" + old_expression + ")", mask);
+   return store_combination(name, "everything except " + grouped(old_expression), mask);
 }
 
 int write_selection_to_file(const std::string &selection, const std::string &file_name) {
@@ -277,6 +284,47 @@ PyObject *selection_names_py() {
       PyObject *name = PyUnicode_FromString(item.first.c_str());
       PyList_Append(r, name);
       Py_DECREF(name);
+   }
+   return r;
+}
+
+PyObject *selection_words_py() {
+
+   std::set<std::string> chains, residue_names, ligand_names, atom_names;
+   for (int imol=0; imol<graphics_info_t::n_molecules(); imol++) {
+      if (! graphics_info_t::molecules[imol].has_model()) continue;
+      const atom_selection_container_t &asc = graphics_info_t::molecules[imol].atom_sel;
+      for (int i=0; i<asc.n_selected_atoms; i++) {
+         mmdb::Atom *at = asc.atom_selection[i];
+         mmdb::Residue *r = at->GetResidue();
+         if (! r) continue;
+         std::string chain_id = at->GetChainID();
+         if (! chain_id.empty()) chains.insert(chain_id);
+         std::string res_name = r->GetResName();
+         residue_names.insert(res_name);
+         if (! r->isAminoacid() && ! r->isNucleotide() && ! r->isSolvent())
+            ligand_names.insert(res_name);
+         std::string name = at->name;
+         name.erase(0, name.find_first_not_of(' '));
+         name.erase(name.find_last_not_of(' ') + 1);
+         atom_names.insert(name);
+      }
+   }
+   auto to_list = [] (const std::set<std::string> &words) {
+      PyObject *l = PyList_New(0);
+      for (const auto &w : words) {
+         PyObject *s = PyUnicode_FromString(w.c_str());
+         PyList_Append(l, s);
+         Py_DECREF(s);
+      }
+      return l;
+   };
+   PyObject *r = PyDict_New();
+   for (const auto &item : { std::make_pair("chains", &chains), std::make_pair("residue_names", &residue_names),
+                             std::make_pair("ligand_names", &ligand_names), std::make_pair("atom_names", &atom_names) }) {
+      PyObject *l = to_list(*item.second);
+      PyDict_SetItemString(r, item.first, l);
+      Py_DECREF(l);
    }
    return r;
 }
@@ -381,7 +429,6 @@ PyObject *selection_centre_and_extent_py(const std::string &selection) {
    }
    double lo[3] = { 1e30, 1e30, 1e30 };
    double hi[3] = { -1e30, -1e30, -1e30 };
-   double sum[3] = { 0, 0, 0 };
    int n = 0;
    for (const auto &item : mask)
       for (mmdb::Atom *at : masked_atoms(item.first, item.second)) {
@@ -389,7 +436,6 @@ PyObject *selection_centre_and_extent_py(const std::string &selection) {
          for (int k=0; k<3; k++) {
             lo[k] = std::min(lo[k], xyz[k]);
             hi[k] = std::max(hi[k], xyz[k]);
-            sum[k] += xyz[k];
          }
          n++;
       }
@@ -399,7 +445,7 @@ PyObject *selection_centre_and_extent_py(const std::string &selection) {
    double extent = std::sqrt((hi[0]-lo[0])*(hi[0]-lo[0]) + (hi[1]-lo[1])*(hi[1]-lo[1]) + (hi[2]-lo[2])*(hi[2]-lo[2]));
    PyObject *r = PyList_New(4);
    for (int k=0; k<3; k++)
-      PyList_SetItem(r, k, PyFloat_FromDouble(sum[k] / n));
+      PyList_SetItem(r, k, PyFloat_FromDouble(0.5 * (lo[k] + hi[k])));
    PyList_SetItem(r, 3, PyFloat_FromDouble(extent));
    return r;
 }

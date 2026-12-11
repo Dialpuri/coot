@@ -28,6 +28,7 @@ by pytest (the ``test_*`` functions) if it is ever available.
 
 import contextlib
 import os
+import re
 import shutil
 import tempfile
 
@@ -39,6 +40,7 @@ from coot_commands.commands import files as files_mod
 from coot_commands.commands import ligand as ligand_mod
 from coot_commands.commands import maps as maps_mod
 from coot_commands.commands import model_edit as model_edit_mod
+from coot_commands.commands import display as display_mod
 from coot_commands.commands import models as models_mod
 from coot_commands.commands import refine as refine_mod
 from coot_commands.commands import selection as selection_mod
@@ -98,6 +100,31 @@ class _FakeCootFull(_FakeCoot):
 
     def molecule_name(self, imol):
         return self.NAMES.get(imol, "")
+
+    # --- selections: one residue, in any of its written forms -----------
+    def _one_residue(self, text):
+        from coot_commands.types import parse_res
+        words = text.split()
+        imol = None
+        if len(words) > 3 and words[-3] in ("in", "of") and words[-2] == "model":
+            imol, words = int(words[-1]), words[:-3]
+        if words and words[0] == "residue":
+            words = words[1:]
+        try:
+            ref = parse_res(" ".join(words))
+        except Exception:
+            return None
+        return (imol if imol is not None else ref.imol or 0, ref.chain, ref.resno, "")
+
+    def count_atoms_in_selection(self, text):
+        return 1 if self._one_residue(text) else -1
+
+    def selection_residue_specs_py(self, text):
+        imol, chain, resno, ins = self._one_residue(text)
+        return {imol: [[chain, resno, ins]]}
+
+    def selection_centre_and_extent_py(self, text):
+        return [1.0, 2.0, 3.0, 4.0]
 
     # --- active model / map ---------------------------------------------
     def active_residue_py(self):
@@ -356,15 +383,139 @@ def test_examples_match_their_own_pattern():
     assert problems == [], f"examples that don't match their pattern: {problems}"
 
 
+def test_every_example_reaches_its_own_command():
+    from coot_commands.registry import normalise
+    commands = all_commands()
+    stolen = []
+    for cmd in commands:
+        for example in cmd.examples:
+            first = next(c for c in commands if c.match(normalise(example)))
+            if first is not cmd:
+                stolen.append((example, cmd.name, first.name))
+    assert stolen == [], f"(example, its command, command that runs instead): {stolen}"
+
+
+def test_template_slots_words_and_suffixes():
+    from coot_commands.template import CompiledTemplates
+    t = CompiledTemplates(["grow|expand [the] selection by {d}[Å|angstroms]", "grow {name} by {d}[Å]"],
+                          {"d": types.ArgType.NUMBER})
+    assert t.match("grow the selection by 3.5 angstroms").groupdict() == {"d": "3.5", "name": None}
+    assert t.match("expand selection by 4Å").groupdict()["d"] == "4"
+    assert t.match("grow pocket by 2").groupdict() == {"d": "2", "name": "pocket"}
+    assert t.match("grow pocket by two") is None
+    assert t.match("grow pocket by 2 please") is None
+    s = CompiledTemplates(["(what's|what is) in [selection] {sel}"], {"sel": types.ArgType.SELECTION})
+    assert s.match("what is in chain A and waters?").groupdict() == {"sel": "chain A and waters"}
+    assert s.match("what's in selection pocket").span("sel") == (20, 26)
+
+
+def test_unfinished_commands_say_what_they_need():
+    from coot_commands.commands import validation as v
+    v._last_blobs, v._last_blob_volumes, v._blobs_searched = [], [], False
+    with _use_coot(_FakeCootFull(), selection_mod, v):
+        assert cli.run_command("go to blob") == "Error: 'go to blob' needs a blob number - run 'find blobs' first"
+        assert "needs a selection" in cli.run_command("describe")
+    assert cli.run_command("colour map 1") == "Error: 'colour map 1' needs a colour, e.g. 'colour map 1 blue'"
+
+
+def test_completion_options_are_coloured_by_kind():
+    from coot_commands.completion import complete_with_kinds
+    with _use_coot(_FakeSelectionWords(), selection_mod):
+        kinds = dict(complete_with_kinds("select chain A n")[1])
+        assert kinds["near"] == "selection" and kinds["nitrogen"] == "selection"
+        assert dict(complete_with_kinds("select p")[1])["pocket"] == "name"
+        assert dict(complete_with_kinds("select chain ")[1])["A"] == "value"
+        assert dict(complete_with_kinds("select ")[1])["GOL"] == "value"
+        assert dict(complete_with_kinds("show ")[1])["model"] == "word"
+        line = cli.complete_command("background ")
+        assert "\033[38;2;255;0;0mred\033[0m" in line and "  white  " in line
+        assert cli.complete_command("show ") == \
+            "show \ndifference  environment  map  maps  model  models  only  ribbons  surface  symmetry  unit"
+
+
+def test_tab_after_go_to_blob_lists_the_blobs_found():
+    from coot_commands.commands import validation as v
+    saved = v._last_blobs, v._last_blob_volumes, v._blobs_searched
+    try:
+        v._last_blobs, v._last_blob_volumes, v._blobs_searched = [], [], False
+        assert cli.complete_command("go to blob ") == \
+            "go to blob \n'go to blob' needs a blob number - run 'find blobs' first"
+        v._last_blobs, v._last_blob_volumes = [(1, 2, 3), (4, 5, 6)], [30.2, 12.5]
+        assert complete("go to blob ") == \
+            ("go to blob ", ["1 (30.2 A^3 at (1.0, 2.0, 3.0))", "2 (12.5 A^3 at (4.0, 5.0, 6.0))"])
+        assert complete("go to blob 2") == ("go to blob 2 ", [])
+        with _use_coot(_FakeCootFull(), selection_mod):
+            out = cli.run_command("go to blob")
+        assert out == \
+            "Error: 'go to blob' needs a number from 1 to 2, e.g. 'go to blob 1'"
+        v._blobs_searched, v._last_blobs, v._last_blob_volumes = True, [], []
+        assert "the last 'find blobs' found none" in cli.complete_command("go to blob ")
+    finally:
+        v._last_blobs, v._last_blob_volumes, v._blobs_searched = saved
+
+
+def test_plural_show_and_hide_act_on_all_or_the_listed_ones():
+    class _Shown(_FakeCootFull):
+        def graphics_n_molecules(self): return 5
+        def is_valid_model_molecule(self, i): return 1 if i in (0, 2) else 0
+        def is_valid_map_molecule(self, i): return 1 if i in (1, 3, 4) else 0
+        def set_map_displayed(self, imol, state): self.displayed[("map", imol)] = state
+        def set_mol_displayed(self, imol, state): self.displayed[("model", imol)] = state
+    fake = _Shown()
+    with _use_coot(fake, display_mod):
+        assert cli.run_command("hide maps") == "Hiding all 3 maps (1, 3 and 4)"
+        assert [fake.displayed[("map", i)] for i in (1, 3, 4)] == [0, 0, 0]
+        assert cli.run_command("show maps 1 and 4") == "Showing maps 1 and 4"
+        assert [fake.displayed[("map", i)] for i in (1, 3, 4)] == [1, 0, 1]
+        assert cli.run_command("hide all models") == "Hiding all 2 models (0 and 2)"
+        assert cli.run_command("show models 2") == "Showing model 2"
+        assert cli.run_command("show maps 1, 2") == \
+            "Error: 2 is not a map - loaded maps: 1, 3, 4"
+        assert cli.run_command("hide map 3") == "Hiding map 3"
+
+
+def test_synonyms_are_off_by_default():
+    from coot_commands.registry import normalise
+    for phrase in ["close model 1", "display model 0", "zoom on pocket", "make selection called a with A1"]:
+        assert not [c for c in all_commands() if c.match(normalise(phrase))], phrase
+
+
+def test_synonyms_reach_their_own_command_when_switched_on():
+    import re
+    from coot_commands.registry import normalise
+    from coot_commands.template import CompiledTemplates
+    compiled = [(c, CompiledTemplates(c.templates.templates, c.arg_types, c.synonyms, use_synonyms=True))
+                for c in all_commands()]
+    problems = []
+    for cmd, _ in compiled:
+        for key, values in cmd.synonyms.items():
+            pattern = re.compile(r"(?<![\w'-])" + re.escape(key) + r"(?![\w'-])", re.I)
+            example = next((e for e in cmd.examples if pattern.search(e)), None)
+            if example is None:
+                continue
+            for value in values:
+                phrase = normalise(pattern.sub(value, example, count=1))
+                first = next((c for c, t in compiled if t.match(phrase)), None)
+                if first is not cmd:
+                    problems.append((phrase, cmd.name, first.name if first else None))
+    assert problems == [], problems
+
+
+def test_command_names_are_unique():
+    names = [cmd.name for cmd in all_commands()]
+    assert len(names) == len(set(names)), sorted({n for n in names if names.count(n) > 1})
+
+
 def test_keyword_completion_fills_unambiguous_word():
     assert complete("sh") == ("show ", [])
-    assert complete("show mo") == ("show model ", [])
+    assert complete("show mod") == ("show model", ["model", "models"])
+    assert complete("show models") == ("show models ", [])
 
 
 def test_keyword_completion_lists_options_and_shared_prefix():
     replacement, options = complete("show ")
-    assert options == ["environment", "map", "model", "only", "residue",
-                       "ribbons", "surface", "symmetry"]
+    assert options == ["difference", "environment", "map", "maps", "model", "models", "only",
+                       "ribbons", "surface", "symmetry", "unit"]
     assert replacement == "show "
     # "view" must NOT leak here from the "perspective view" example.
     assert "view" not in options
@@ -373,7 +524,7 @@ def test_keyword_completion_lists_options_and_shared_prefix():
 def test_keyword_completion_extends_shared_prefix():
     # Both "map" and "model" start with "m", so Tab fills the shared "m".
     replacement, options = complete("show m")
-    assert options == ["map", "model"]
+    assert options == ["map", "maps", "model", "models"]
     assert replacement == "show m"
 
 
@@ -454,8 +605,8 @@ def test_interface_protocol_string():
     # First line is the replacement; a second line lists ambiguous options.
     assert cli.complete_command("sh") == "show "
     assert cli.complete_command("show ") == \
-        "show \nenvironment  map  model  only  residue  ribbons  " \
-        "surface  symmetry"
+        "show \ndifference  environment  map  maps  model  models  only  ribbons  " \
+        "surface  symmetry  unit"
 
 
 def test_model_completion_shows_molecule_names():
@@ -472,11 +623,11 @@ def test_model_completion_shows_molecule_names():
 
 def test_new_command_keyword_completion():
     # list -> the two list commands' nouns.
-    assert complete("list ")[1] == ["maps", "models", "molecules", "selections"]
+    assert complete("list ")[1] == ["maps", "models", "selections"]
     # fit -> only "ligand", so it fills in.
     assert complete("fit ") == ("fit ligand ", [])
     # find and "go to" offer the new nouns among their options.
-    assert "blobs" in complete("find ")[1]
+    assert complete("find ") == ("find blobs ", [])
     assert "blob" in complete("go to ")[1]
 
 
@@ -510,27 +661,19 @@ def test_find_blobs_then_go_to_blob():
         assert "does not exist" in cli.run_command("go to blob 9")
 
 
-def test_find_blobs_defaults_to_difference_map():
-    # With a difference map loaded (molecule 4), a bare "find blobs" must use
-    # it at the 3 sigma default - not the 2Fo-Fc map at a low cut-off, which
-    # is what produced blobs "in the middle of nowhere".
+def test_find_blobs_defaults_match_coots_dialog():
     fake = _FakeValidation()
+    fake.get_text_for_find_waters_sigma_cut_off = lambda: "  1.4"
     with _use_coot(fake, validation_mod):
         out = cli.run_command("find blobs")
-        assert fake.blobs_call == (0, 4, 3.0)  # model 0, difference map 4, 3 sigma
-        assert "on map 4" in out
-        # An explicit cut-off and map still win.
-        cli.run_command("find blobs using map 3 above 2 sigma")
-        assert fake.blobs_call == (0, 3, 2.0)
-
-
-def test_find_blobs_warns_without_difference_map():
-    # No difference map: fall back to the active map, but say so.
-    fake = _FakeCootFull()
-    fake.find_blobs_py = lambda m, mp, c: []
-    with _use_coot(fake, validation_mod):
-        out = cli.run_command("find blobs")
-        assert "no difference map loaded" in out
+        first_map = int(types.loaded_maps()[0])
+        assert fake.blobs_call == (0, first_map, 1.4)
+        assert f"on map {first_map} above 1.4 sigma" in out
+        fake.get_text_for_find_waters_sigma_cut_off = lambda: "  2.5"
+        cli.run_command("find blobs")
+        assert fake.blobs_call == (0, first_map, 2.5)
+        cli.run_command("find blobs using map 4 above 3 sigma")
+        assert fake.blobs_call == (0, 4, 3.0)
 
 
 def test_go_to_blob_without_blobs_errors():
@@ -643,57 +786,18 @@ def test_residue_command_takes_every_residue_form():
         assert "Added OXT to B/7 of model 2" in out
 
 
-def test_cid_and_model_must_agree():
-    fake = _FakeCootFull()
-    with _use_coot(fake, model_edit_mod):
-        cli.run_command("add OXT to /2/A/89 model 2")
-        assert fake.search["oxt"] == (2, "A", 89, "")
-        out = cli.run_command("add OXT to /2/A/89 model 1")
-        assert "Error" in out and "model 2" in out
-
-
-class _FakeGoTo:
-    def __init__(self):
-        self.calls = []
-
-    def set_go_to_atom_molecule(self, imol):
-        self.calls.append(("molecule", imol))
-
-    def set_go_to_atom_from_res_spec_py(self, spec):
-        self.calls.append(("residue", tuple(spec)))
-        return 1
-
-    def set_go_to_atom_chain_residue_atom_name(self, chain_id, resno, atom):
-        self.calls.append(("atom", chain_id, resno, atom))
-        return 0 if atom == "XX" else 1
-
-
-def test_go_to_residue_and_atom():
-    from coot_commands.commands import navigation as navigation_mod
-    fake = _FakeGoTo()
-    with _use_coot(fake, navigation_mod):
-        out = cli.run_command("go to /1/A/45")
-        assert fake.calls == [("molecule", 1), ("residue", ("A", 45, ""))]
-        assert "Centred on A/45 of model 1" in out
-        fake.calls.clear()
-        out = cli.run_command("go to model 1 //B/12/CB")
-        assert fake.calls == [("molecule", 1), ("atom", "B", 12, "CB")]
-        assert "Centred on B/12/CB of model 1" in out
-        out = cli.run_command("go to model 1 A/45/XX")
-        assert "No atom A/45/XX in model 1" in out
-
-
-def test_refine_range_from_a_cid():
-    m = [c for c in all_commands() if c.name == "refine_range"][0]
-    assert m.regex.match("refine //A/45-50").groupdict() == \
-        {"model": None, "res": "//A/45", "res2": "50"}
-
+def test_go_to_one_residue_makes_it_active():
+    fake = _FakeSelections()
+    with _use_coot(fake, selection_mod):
+        out = cli.run_command("go to lig")
+    assert out == "Centred on A/101 of model 0", out
+    assert ("set_go_to_atom_molecule", (0,)) in fake.calls
+    assert ("set_go_to_atom_from_res_spec_py", (["A", 101, ""],)) in fake.calls
 
 def test_completion_does_not_offer_example_residues_as_keywords():
     options = complete("refine ")[1]
-    assert "active" in options
-    assert not [o for o in options if "/" in o or o[0].isupper()], options
-    assert complete("add OXT to ") == ("", [])
+    assert "b-factors" in options and "sphere" in options and "protein" in options
+    assert not [o for o in options if "/" in o or re.fullmatch(r"[A-Z]\d+", o)], options
 
 
 def test_superpose_copies_by_default():
@@ -709,8 +813,62 @@ def test_superpose_copies_by_default():
         assert "(moved)" in moved
 
 
+def test_clear_empties_the_terminal_and_leaves_other_clears_alone():
+    for text in ("clear", "clear the terminal", "clear screen"):
+        assert cli.run_command(text) == "\x1b[2J"
+    assert cli.run_command("clear labels") != "\x1b[2J"
+    assert cli.run_command("clear selections") != "\x1b[2J"
+
+
+def test_help_on_one_command_shows_usage_examples_and_notes():
+    out = cli.run_command("help find blobs above 3 sigma")
+    assert out.startswith("find blobs  (Check)")
+    assert "Usage:    find [unmodelled] blobs" in out and "<map>" in out
+    assert "find blobs above 3 sigma in map 2" in out and "first loaded map" in out
+    out = cli.run_command("help refine")
+    assert out.startswith("refine A45") and "Also starting 'refine':" in out and "refine sphere" in out
+    out = cli.run_command("help go to")
+    assert out.startswith("Commands starting 'go to'") and "go to blob 1" in out
+    assert cli.run_command("help frobnicate").startswith("Error: no command starts with 'frobnicate'")
+    assert cli.run_command("help selections").startswith("Selections")
+    assert cli.run_command("help").startswith("Available commands")
+
+
+def test_find_blobs_takes_the_map_before_or_after_the_cut_off():
+    fake = _FakeValidation()
+    with _use_coot(fake, validation_mod):
+        cli.run_command("find blobs above 3 sigma in map 4")
+        assert fake.blobs_call == (0, 4, 3.0)
+        cli.run_command("find blobs in map 3 above 2 sigma")
+        assert fake.blobs_call == (0, 3, 2.0)
+
+
+def test_merge_puts_models_into_the_base_model():
+    fake = _FakeCootFull()
+    fake.merge_molecules_py = lambda sources, base: fake.search.__setitem__("merge", (sources, base))
+    with _use_coot(fake, models_mod):
+        assert cli.run_command("merge model 2 into model 0") == "Merged model 2 into model 0"
+        assert fake.search["merge"] == ([2], 0)
+        assert cli.run_command("merge models 1 and 2 into 0") == "Merged models 1 and 2 into model 0"
+        assert fake.search["merge"] == ([1, 2], 0)
+        assert "into itself" in cli.run_command("merge model 0 into model 0")
+
+
 def test_superpose_onto_itself_errors():
     assert "onto itself" in cli.run_command("superpose model 2 onto model 2")
+
+
+def test_add_monomer_moves_it_to_the_centre():
+    class _Monomer:
+        moved = None
+        def get_monomer(self, comp_id): return 3
+        def rotation_centre_position(self, i): return [10.0, 20.0, 30.0][i]
+        def molecule_centre_internal(self, imol, i): return [1.0, 2.0, 3.0][i]
+        def translate_molecule_by(self, imol, x, y, z): self.moved = (imol, x, y, z)
+    fake = _Monomer()
+    with _use_coot(fake, model_edit_mod):
+        assert cli.run_command("add monomer SO4 here") == "Added SO4 as model 3 at the centre"
+    assert fake.moved == (3, 9.0, 18.0, 27.0)
 
 
 def test_fit_ligand_unknown_code_errors():
@@ -728,30 +886,28 @@ def test_scalar_settings_round_trip():
     with _use_coot(fake, settings_mod):
         assert "Set bond thickness to 4" in cli.run_command("set bond thickness to 4")
         assert fake.settings["bond_thickness"] == 4
-        assert cli.run_command("get bond thickness") == "Bond thickness is 4"
-        # "what is the ..." and a bare noun are the same query.
+        assert cli.run_command("what's the bond thickness") == "Bond thickness is 4"
         assert cli.run_command("what is the bond thickness") == "Bond thickness is 4"
-        assert cli.run_command("bond thickness") == "Bond thickness is 4"
 
         cli.run_command("set font size 3")
         assert fake.settings["font_size"] == 3
-        assert cli.run_command("get font size") == "Font size is 3"
+        assert cli.run_command("what's the font size") == "Font size is 3"
 
         cli.run_command("set map radius to 20")
         assert fake.settings["map_radius"] == 20.0
-        assert cli.run_command("get map radius") == "Map radius is 20 A"
+        assert cli.run_command("what's the map radius") == "Map radius is 20 A"
 
         cli.run_command("set map sampling rate to 2.5")
         assert fake.settings["sampling"] == 2.5
-        assert cli.run_command("get map sampling rate") == "Map sampling rate is 2.5"
+        assert cli.run_command("what's the map sampling rate") == "Map sampling rate is 2.5"
 
         cli.run_command("set contour step to 0.1")
         assert fake.settings["iso_step"] == 0.1
-        assert cli.run_command("get contour step") == "Contour step is 0.1"
+        assert cli.run_command("what's the contour step") == "Contour step is 0.1"
 
         cli.run_command("set difference map contour step to 0.2")
         assert fake.settings["diff_step"] == 0.2
-        assert cli.run_command("get difference map contour step") == \
+        assert cli.run_command("what's the difference map contour step") == \
             "Difference map contour step is 0.2"
 
 
@@ -774,7 +930,7 @@ def test_contour_level_absolute_and_sigma():
         assert fake.sigma[3] == 1.5
         assert "Set contour level of map 3 to 1.5 sigma" in out
         # get reports both the absolute level and its sigma equivalent.
-        assert cli.run_command("get contour level") == \
+        assert cli.run_command("what's the contour level") == \
             "Contour level of map 3 is 0.3 (1.5 sigma)"
 
 
@@ -803,9 +959,9 @@ def test_smooth_map_makes_a_new_map():
         assert calls["args"] == (3, 1.25)
         assert "Made map 7" in out and "map 3 smoothed by a factor of 1.25" in out
         # Explicit map and factor, in either phrasing.
-        assert "Made map 7" in cli.run_command("make a smoother copy of map 3 by 2")
+        assert "Made map 7" in cli.run_command("smooth map 3 by 2")
         assert calls["args"] == (3, 2.0)
-        assert "Made map 7" in cli.run_command("smooth map 3 x 1.5")
+        assert "Made map 7" in cli.run_command("smooth map 3 by 1.5")
         assert calls["args"] == (3, 1.5)
 
 
@@ -830,7 +986,7 @@ def test_smooth_map_reports_a_failed_smooth():
 
 def test_get_setting_without_coot():
     # With no Coot API, a getter degrades to a clear message, not an error.
-    assert cli.run_command("get bond thickness") == \
+    assert cli.run_command("what's the bond thickness") == \
         "Bond thickness is unavailable (no Coot API)"
 
 
@@ -845,8 +1001,9 @@ def test_open_and_close_sequence():
         assert calls["open"] == 0
         assert "Closed the sequence of model 0" in cli.run_command("close sequence")
         assert calls["close"] == 0
-        # "show sequence" is no longer the verb; it should not open the view.
-        assert "Unrecognised command" in cli.run_command("show sequence")
+        calls.clear()
+        out = cli.run_command("show sequence")
+        assert out.startswith("Error") and "open" not in calls, out
 
 
 def test_updating_maps_on_uses_data_and_difference_maps():
@@ -949,18 +1106,22 @@ def test_gui_validation_openers():
         assert fake.gln_asn == 0
 
 
-def test_refine_b_factors_runs_shiftfield():
-    fake = _FakeCootFull()
-    calls = {}
+def test_refine_b_factors_keeps_new_b_factors_only_for_the_selection():
+    fake = _FakeSelections()
     fake.imol_refinement_map = lambda: 3
-    fake.shiftfield_b_factor_refinement = lambda imol: calls.__setitem__("bf", imol)
-    with _use_coot(fake, refine_mod):
-        out = cli.run_command("refine b factors")
-        assert calls["bf"] == 0          # active model
-        assert "Refined B-factors of model 0" in out
-        # Alternative spellings reach the same command.
-        cli.run_command("refine adps of model 1")
-        assert calls["bf"] == 1
+    fake._ATOMS = dict(fake._ATOMS, **{"model 0": {0: fake._ATOMS["pocket"][0] + fake._ATOMS["lig"][0]}})
+    fake.residue_info_py = lambda imol, chain, resno, ins: [[[" CA ", ""], [1.0, float(resno), "C", ""], [0, 0, 0]]]
+    with _use_coot(fake, selection_mod, refine_mod):
+        out = cli.run_command("refine b-factors of pocket")
+        assert out == "Refined B-factors of A/40-41 in model 0", out
+        assert ("shiftfield_b_factor_refinement", (0,)) in fake.calls
+        restored = [c for c in fake.calls if c[0] == "set_atom_attributes_py"]
+        assert restored == [("set_atom_attributes_py", ([[0, "A", 101, "", " CA ", "", "B", 101.0]],))]
+        fake.calls.clear()
+        assert cli.run_command("refine b factors of model 0") == \
+            "Refined B-factors of A/40, A/41 and A/101 in model 0"
+        assert not [c for c in fake.calls if c[0] == "set_atom_attributes_py"]
+        assert cli.run_command("refine b-factors") == "Refined B-factors of A/10 in model 0"
 
 
 # --- autozoom / focus -------------------------------------------------------
@@ -1213,16 +1374,6 @@ def test_autozoom_off_leaves_the_view_alone():
     assert fake.go_to is None
     assert fake.zoom == 100.0
     assert fake.centre is None
-
-
-def test_zoom_to_commands_work_regardless_of_autozoom():
-    # An explicit request is not a side effect, so the switch does not gate it.
-    from coot_commands import focus
-    fake = _FakeFocus()
-    with _autozoom(False), _use_coot(fake, view_mod, focus, scoring_mod):
-        out = cli.run_command("zoom to A/11")
-    assert "Zoomed to A/11" in out
-    assert fake.go_to == ("A", 11, "")
 
 
 def test_autozoom_command_reports_and_sets_state():
@@ -1568,8 +1719,11 @@ class _FakeSelections(_FakeCootFull):
         "site": {0: [["A", 45, "", " CA ", ""], ["A", 45, "", " CB ", ""],
                      ["A", 101, "", " C1 ", ""], ["A", 101, "", " O1 ", ""]]},
         "pocket": {0: [["A", 40, "", " N  ", ""], ["A", 41, "", " N  ", ""]]},
+        "lig": {0: [["A", 101, "", " C1 ", ""], ["A", 101, "", " O1 ", ""]]},
+        "gappy": {0: [["A", 40, "", " N  ", ""], ["A", 42, "", " N  ", ""]]},
     }
-    _CIDS = {"site": {0: ["//A/45/CA,CB", "//A/101"]}, "pocket": {0: ["//A/40-41"]}}
+    _CIDS = {"site": {0: ["//A/45/CA,CB", "//A/101"]}, "pocket": {0: ["//A/40-41"]},
+             "lig": {0: ["//A/101"]}, "gappy": {0: ["//A/40", "//A/42"]}}
 
     def __init__(self):
         super().__init__()
@@ -1671,32 +1825,33 @@ def test_select_names_a_selection_and_reports_it():
 def test_selection_commands_fall_through_to_other_commands():
     fake = _FakeSelections()
     with _use_coot(fake, selection_mod):
-        assert "Unrecognised command" in cli.run_command("show sequence")
+        assert cli.run_command("show sequence").startswith("Error: Couldn't select 'sequence'")
         assert "Unrecognised command" in cli.run_command("zoom nonsense words")
-        assert "Centred on site" in cli.run_command("zoom site")
+        assert "Centred on site" in cli.run_command("go to site")
 
 
 def test_selection_patterns_do_not_steal_existing_commands():
     from coot_commands.registry import normalise
     def first(text):
-        return next(c for c in all_commands() if c.regex.match(normalise(text))).name
-    assert first("go to A45") == "go_to_residue"
-    assert first("refine chain A") == "refine_chain"
-    assert first("refine chain A and resi 40-50") == "refine_selection"
+        return next(c for c in all_commands() if c.match(normalise(text))).name
+    assert first("go to A45") == "zoom_selection"
+    assert first("refine chain A") == "refine_selection"
+    assert first("refine b-factors") == "refine_b_factors"
     assert first("show ribbons") == "show_ribbons"
-    assert first("show ribbon for chain A") == "show_representation"
-    assert first("delete residue A45") != "delete_selection"
-    assert first("refine A45 or A50") == "refine_selection"
-    assert first("refine A/45-50") == "refine_range"
-    assert first("zoom chain A and resi 40-50") == "zoom_selection"
-    assert first("zoom to chain B of model 1") == "zoom_to_chain"
-    assert first("go to A45 around 5") == "zoom_selection"
+    assert first("show chain A as ribbon") == "show_representation"
+    assert first("delete residue A45") == "delete_selection"
+    assert first("delete model 1") == "delete_model"
+    assert first("go to chain A and residues 40 to 50") == "zoom_selection"
+    assert first("go to residues near A45") == "zoom_selection"
+    assert first("show waters") == "show_selection"
+    assert first("check waters") == "check_waters"
+    assert first("check highly coordinated waters") == "check_waters"
 
 
 def test_zoom_selection_centres_and_zooms():
     fake = _FakeSelections()
     with _use_coot(fake, selection_mod):
-        cli.run_command("zoom site")
+        cli.run_command("go to site")
     names = [c[0] for c in fake.calls]
     assert ("set_rotation_centre", (1.0, 2.0, 3.0)) in fake.calls
     assert "set_zoom" in names
@@ -1729,10 +1884,54 @@ def test_refine_selection_refines_its_residues():
     fake = _FakeSelections()
     fake.imol_refinement_map = lambda: 1
     fake.refinement_immediate_replacement_state = lambda: 0
-    with _use_coot(fake, selection_mod):
+    with _use_coot(fake, selection_mod, refine_mod):
+        assert cli.run_command("refine pocket") == "Refined A/40-41 in model 0"
+        assert ("refine_zone", (0, "A", 40, 41, "")) in fake.calls
+        assert cli.run_command("refine gappy") == "Refined A/40 and A/42 in model 0"
+        assert ("refine_residues_py", (0, [["A", 40, ""], ["A", 42, ""]])) in fake.calls
+        assert cli.run_command("regularise lig") == "Regularised A/101 in model 0"
+        assert ("regularize_zone", (0, "A", 101, 101, "")) in fake.calls
+
+
+def test_residues_are_named_in_stretches_or_counted():
+    from coot_commands import residues as r
+    assert r.describe({0: [("A", 1, ""), ("B", 1, "")]}) == "A/1 and B/1 in model 0"
+    assert r.describe({0: [("A", n, "") for n in range(40, 51)]}) == "A/40-50 in model 0"
+    many = {0: [(c, n, "") for c in "AB" for n in range(1, 6)] + [("", 1, "")]}
+    assert r.describe(many) == "11 residues in model 0 (chains A and B and residues with no chain ID)"
+    assert r.runs([("A", 1, ""), ("A", 2, ""), ("A", 4, ""), ("B", 5, ""), ("B", 6, "A")]) == \
+        [("A", 1, 2), ("A", 4, 4), ("B", 5, 5), ("B", 6, 6)]
+    assert r.one_stretch([("A", 1, ""), ("A", 2, "")]) == ("A", 1, 2)
+    assert r.one_stretch([("A", 1, ""), ("A", 3, "")]) is None
+
+def test_refine_sphere_uses_coots_sphere_refine_for_one_residue():
+    fake = _FakeSelections()
+    fake.imol_refinement_map = lambda: 1
+    fake.refinement_immediate_replacement_state = lambda: 0
+    fake.set_go_to_atom_from_res_spec_py = lambda spec: fake.calls.append(("go_to", spec)) or 1
+    fake._ATOMS = dict(fake._ATOMS, **{"residues within 5 A of (site)": fake._ATOMS["pocket"]})
+    with _use_coot(fake, selection_mod, refine_mod):
+        assert cli.run_command("refine sphere around lig") == "Refined the sphere around A/101 of model 0"
+        assert ("go_to", ["A", 101, ""]) in fake.calls and ("rsr_sphere_refine", ()) in fake.calls
+        assert cli.run_command("refine sphere around site") == \
+            "Refined the sphere around site: A/40-41 in model 0"
+        assert ("refine_residues_py", (0, [["A", 40, ""], ["A", 41, ""]])) in fake.calls
+        assert cli.run_command("refine sphere") == "Refined the sphere around A/10 of model 0"
+
+
+def test_large_refinements_ask_for_confirm_first():
+    fake = _FakeSelections()
+    fake.imol_refinement_map = lambda: 1
+    fake.refinement_immediate_replacement_state = lambda: 0
+    many = {0: [["A", n, ""] for n in range(1, 61)]}
+    fake.selection_residue_specs_py = lambda text: many
+    with _use_coot(fake, selection_mod, refine_mod):
         out = cli.run_command("refine pocket")
-    assert "Refined 2 residues in pocket" in out, out
-    assert ("refine_residues_py", (0, [["A", 40, ""], ["A", 41, ""]])) in fake.calls
+        assert out == ("This would refine A/1-60 in model 0 in one go. "
+                       "Type 'refine pocket confirm' to go ahead."), out
+        assert not [c for c in fake.calls if c[0] == "refine_zone"]
+        assert cli.run_command("refine pocket confirm") == "Refined A/1-60 in model 0"
+        assert ("refine_zone", (0, "A", 1, 60, "")) in fake.calls
 
 
 def test_naming_growing_and_describing_selections():
@@ -1751,11 +1950,11 @@ def test_naming_growing_and_describing_selections():
 def test_english_selection_commands_route_to_selection_handlers():
     from coot_commands.registry import normalise
     def first(text):
-        return next(c for c in all_commands() if c.regex.match(normalise(text))).name
+        return next(c for c in all_commands() if c.match(normalise(text))).name
     assert first("show the ligand as sticks") == "show_representation"
-    assert first("show sticks for pocket") == "show_representation"
+    assert first("show pocket as sticks") == "show_representation"
     assert first("remove A50 from the selection") == "remove_from_selection"
-    assert first("clear the selection") == "deselect"
+    assert first("deselect") == "deselect"
     assert first("clear selections") == "clear_selections"
     assert first("save pocket as pocket.pdb") == "save_selection"
     assert first("invert the selection") == "invert_selection"
@@ -1772,6 +1971,57 @@ def test_selection_completion_offers_selection_names():
     fake.names = {"site": "site", "pocket": "pocket"}
     with _use_coot(fake, selection_mod):
         assert complete("deselect ")[1] == ["pocket", "site"]
+
+
+class _FakeSelectionWords(_FakeCoot):
+
+    def selection_names_py(self):
+        return ["pocket"]
+
+    def selection_words_py(self):
+        return {"chains": ["A", "B"], "residue_names": ["ALA", "GOL", "ZN"],
+                "ligand_names": ["GOL", "ZN"], "atom_names": ["CA", "CB", "N"]}
+
+
+def test_selection_language_completion():
+    with _use_coot(_FakeSelectionWords(), selection_mod):
+        _, options = complete("select ")
+        assert {"everything", "chain", "ligands", "side chains", "GOL", "pocket"} <= set(options), options
+        assert "valines" not in options
+        assert complete("select side") == ("select side chains ", [])
+        assert complete("select rama") == ("select Ramachandran outliers ", [])
+        assert complete("select val") == ("select valines ", [])
+        assert complete("select chain ")[1] == ["A", "B"]
+        assert complete("select residues ne") == ("select residues near ", [])
+        assert "ligand" in complete("select residues near the ")[1]
+        assert complete("select residues within 4 ")[1] == ["of", "Å"]
+        assert complete("select residues within 4 Å ") == ("select residues within 4 Å of ", [])
+        assert complete("select residues within ") == ("", [])
+        assert complete("select B-factor ")[1] == ["above", "at least", "at most", "below", "between"]
+        assert complete("select residues named ")[1] == ["ALA", "GOL", "ZN"]
+        assert complete("select atoms named ")[1] == ["CA", "CB", "N"]
+        assert complete("select model ")[1] == ["0", "1", "2"]
+        assert "to" in complete("select A45 ")[1]
+        assert complete("create selection called site with resid") == (
+            "create selection called site with residue", ["residue", "residues"])
+
+
+def test_selection_completion_after_the_selection():
+    with _use_coot(_FakeSelectionWords(), selection_mod):
+        assert complete("add waters to ")[1] == ["pocket", "selection"]
+        assert complete("add waters to t") == ("add waters to the ", [])
+        assert "ligands" in complete("add residues close to ")[1]
+        assert complete("show waters as ")[1] == ["ball-and-stick", "ribbon", "sticks", "surface"]
+        assert complete("grow pocket b") == ("grow pocket by ", [])
+        assert "red" in complete("colour pocket ")[1]
+
+
+def test_selection_completion_leaves_other_commands_alone():
+    with _use_coot(_FakeSelectionWords(), selection_mod):
+        assert complete("sh") == ("show ", [])
+        assert complete("show m") == ("show m", ["map", "maps", "model", "models"])
+        assert complete("show mo") == ("show model", ["model", "models"])
+        assert complete("show wa") == ("show waters ", [])
 
 
 def _run():

@@ -27,10 +27,15 @@ import coot_commands  # noqa: F401  - ensures all command modules are imported
 from coot_commands.registry import Command, all_commands
 
 
+CATEGORY_ORDER = ("Look", "Rendering", "Go to", "Select", "Build & edit", "Refine", "Check", "Maps",
+                  "Files & models", "Settings", "Help")
+
+
 def commands_by_category() -> "OrderedDict[str, list[Command]]":
     """Return an OrderedDict of category -> list of Command, sorted."""
     grouped: OrderedDict[str, list[Command]] = OrderedDict()
-    for cmd in sorted(all_commands(), key=lambda c: (c.category, c.name)):
+    order = {name: i for i, name in enumerate(CATEGORY_ORDER)}
+    for cmd in sorted(all_commands(), key=lambda c: (order.get(c.category, len(order)), c.category, c.name)):
         grouped.setdefault(cmd.category, []).append(cmd)
     return grouped
 

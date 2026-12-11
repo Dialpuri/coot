@@ -56,7 +56,7 @@ def matches(text: str) -> List[Tuple[Command, dict]]:
     norm = normalise(text)
     found = []
     for cmd in all_commands():
-        m = cmd.regex.match(norm)
+        m = cmd.match(norm)
         if m:
             found.append((cmd, m.groupdict()))
     return found

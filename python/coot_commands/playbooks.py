@@ -88,7 +88,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "may be genuinely disordered), a clash with a neighbour, or the "
         "wrong residue type for the sequence.",
         tools=("score_residue", "fix_rotamer", "refine_sphere",
-               "autofit_rotamer", "backrub_residue", "go_to_residue")),
+               "autofit_rotamer", "backrub_residue", "zoom_selection")),
 
     Playbook(
         "ramachandran-outlier",
@@ -97,7 +97,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "ramachandran outlier, bad backbone, improbable phi psi, backbone "
         "geometry problem, rama outlier",
         "1. check_ramachandran to list the outliers and pick the worst.\n"
-        "2. go_to_residue on it so you can see what you are doing.\n"
+        "2. zoom_selection on it so you can see what you are doing.\n"
         "3. A Ramachandran outlier is usually a misplaced carbonyl, so try "
         "pepflip_residue on the residue - and if that does not help, on the "
         "residue before it, since the offending peptide may be on either "
@@ -106,7 +106,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "5. check_ramachandran again to confirm the outlier has gone. If it "
         "has not, the backbone may be genuinely misthreaded - report it "
         "rather than flipping peptides repeatedly.",
-        tools=("check_ramachandran", "go_to_residue", "pepflip_residue",
+        tools=("check_ramachandran", "zoom_selection", "pepflip_residue",
                "refine_sphere", "score_residue", "undo")),
 
     Playbook(
@@ -119,7 +119,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "has already reported them, which runs the same search and fills the "
         "same list, in which case go straight to step 2.\n"
         "2. go_to_clash 1 to frame the worst one. Use this rather than "
-        "go_to_residue: a clash is between two residues, and going to one of "
+        "zoom_selection: a clash is between two residues, and going to one of "
         "them can leave the other off screen.\n"
         "3. Work out which of the two residues can move, from the atom names "
         "the clash reports. N, CA, C, O and OXT are backbone atoms; every "
@@ -146,9 +146,9 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "modelled into the same density (a misplaced water, or one "
         "conformation where there are really two) or a backbone error that "
         "local fitting cannot reach.",
-        tools=("check_clashes", "go_to_clash", "go_to_residue",
+        tools=("check_clashes", "go_to_clash", "zoom_selection",
                "score_residue", "fix_rotamer", "refine_sphere",
-               "delete_residue")),
+               "delete_selection")),
 
     Playbook(
         "unmodelled-density",
@@ -157,7 +157,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "green blob, positive difference density, unmodelled density, "
         "something missing from the model, unexplained density, what is this "
         "blob, fo-fc peak",
-        "1. validate_unmodelled_blobs to find the blobs, largest first.\n"
+        "1. validate_unmodelled_blobs with map set to the difference (mFo-DFc) map, to find the blobs, largest first.\n"
         "2. go_to_blob 1 to centre on the largest, then get_active_residue to "
         "find out what the blob is sitting next to. Judge by what is nearest "
         "the blob, not by which residue happens to be closest in sequence.\n"
@@ -192,11 +192,11 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "difference-map peak.",
         "red blob, negative difference density, atoms in no density, red "
         "peak, atom should not be there, over-modelled",
-        "1. show_difference_map_peaks to mark the peaks, and go_to_residue on "
+        "1. show_difference_map_peaks to mark the peaks, and zoom_selection on "
         "the residue at the worst negative one.\n"
         "2. score_residue to confirm the density fit is genuinely poor.\n"
         "3. A whole water in negative density is usually spurious: "
-        "delete_residue.\n"
+        "delete_selection.\n"
         "4. A side chain in negative density is usually disordered rather "
         "than absent - the standard treatment is to keep the atoms and let "
         "the B-factors rise (refine_b_factors), not to delete them. Deleting "
@@ -204,8 +204,8 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "before doing it.\n"
         "5. If only part of a residue is in negative density, try fix_rotamer "
         "first - it may simply be pointing the wrong way.",
-        tools=("show_difference_map_peaks", "go_to_residue", "score_residue",
-               "delete_residue", "fix_rotamer", "refine_b_factors",
+        tools=("show_difference_map_peaks", "zoom_selection", "score_residue",
+               "delete_selection", "fix_rotamer", "refine_b_factors",
                "refine_sphere")),
 
     Playbook(
@@ -214,7 +214,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "missing atoms, incomplete residue, truncated side chain, stub "
         "residue, missing side chain",
         "1. check_missing_atoms to list the affected residues.\n"
-        "2. go_to_residue on one and look at whether there is density for the "
+        "2. zoom_selection on one and look at whether there is density for the "
         "missing part.\n"
         "3. If there is, replace_residue with the same residue type rebuilds "
         "it complete, then fix_rotamer to place the side chain and "
@@ -222,7 +222,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "4. score_residue to confirm the rebuilt side chain fits.\n"
         "5. If there is no density for the missing atoms, leave the residue "
         "truncated - that is a deliberate choice, not an error - and say so.",
-        tools=("check_missing_atoms", "go_to_residue", "replace_residue",
+        tools=("check_missing_atoms", "zoom_selection", "replace_residue",
                "fix_rotamer", "refine_sphere", "score_residue")),
 
     Playbook(
@@ -232,13 +232,13 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "1. check_cis_peptides to count and locate them.\n"
         "2. A cis peptide *before a proline* is common and usually correct - "
         "leave it alone and say why.\n"
-        "3. For a non-proline cis peptide, go_to_residue and look at the "
+        "3. For a non-proline cis peptide, zoom_selection and look at the "
         "density: genuine non-proline cis peptides exist but are rare, so "
         "the usual cause is a modelling error.\n"
         "4. pepflip_residue then refine_sphere, and check_cis_peptides again.\n"
         "5. If the density clearly supports the cis conformation, keep it and "
         "report it as a real feature.",
-        tools=("check_cis_peptides", "go_to_residue", "pepflip_residue",
+        tools=("check_cis_peptides", "zoom_selection", "pepflip_residue",
                "refine_sphere")),
 
     Playbook(
@@ -252,15 +252,15 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "misassigned ion - sodium, magnesium and calcium all get modelled as "
         "water. Look at the coordination number and distances before "
         "deciding.\n"
-        "3. go_to_residue on it and score_residue to see how well it fits.\n"
+        "3. zoom_selection on it and score_residue to see how well it fits.\n"
         "4. A water in weak density with no hydrogen-bonding partner should "
-        "go: delete_residue.\n"
+        "go: delete_selection.\n"
         "5. Do not swap a water for an ion on geometry alone - the "
         "identification needs the chemistry of the site and usually the "
         "B-factor behaviour too. Report the candidates and let the user "
         "decide.",
-        tools=("check_waters", "go_to_residue", "score_residue",
-               "delete_residue", "validate_unmodelled_blobs")),
+        tools=("check_waters", "zoom_selection", "score_residue",
+               "delete_selection", "validate_unmodelled_blobs")),
 
     Playbook(
         "gln-asn-his-flip",
@@ -279,7 +279,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "5. This is a judgement call about the local hydrogen-bonding "
         "network. Report which residues are flagged and what you changed, "
         "rather than flipping everything the analysis lists.",
-        tools=("check_gln_asn", "go_to_residue", "score_residue",
+        tools=("check_gln_asn", "zoom_selection", "score_residue",
                "refine_sphere")),
 
     Playbook(
@@ -302,7 +302,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "after counts. If a category did not improve, say so plainly.",
         tools=("validate_anomalies", "validate_unmodelled_blobs",
                "check_ramachandran", "check_rotamers", "check_clashes",
-               "score_residue", "fix_rotamer", "go_to_residue",
+               "score_residue", "fix_rotamer", "zoom_selection",
                "open_validation")),
 
     Playbook(
@@ -324,7 +324,7 @@ PLAYBOOKS: Tuple[Playbook, ...] = (
         "misthreaded loop. Report it and where it starts, rather than "
         "refining residue by residue.",
         tools=("score_residue", "refine_sphere", "fix_rotamer",
-               "refine_range", "go_to_residue", "get_active_map")),
+               "zoom_selection", "get_active_map")),
 )
 
 

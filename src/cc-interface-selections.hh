@@ -105,6 +105,8 @@ int get_selection_pick_mode();
 #ifdef USE_PYTHON
 //! \brief the names of the named selections
 PyObject *selection_names_py();
+//! \brief words for completing selections: {"chains": [...], "residue_names": [...], "ligand_names": [...], "atom_names": [...]}
+PyObject *selection_words_py();
 
 //! \brief the expression a named selection was made from ("" when made with the mouse)
 PyObject *selection_expression_py(const std::string &name);

@@ -3994,9 +3994,9 @@ molecule_class_info_t::make_bonds_type_checked(const char *caller) {
 
    bool force_rebonding = true; // if we get here, this must be true (?)
 
-   if (! g.use_graphics_interface_flag) return;
-
    graphics_info_t::molecule_changed_for_selections(imol_no);
+
+   if (! g.use_graphics_interface_flag) return;
 
    coot::protein_geometry *geom_p = g.Geom_p();
 

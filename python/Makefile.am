@@ -52,6 +52,10 @@ nobase_dist_pkgpython_PYTHON = \
    coot_commands/__init__.py                  \
    coot_commands/registry.py                  \
    coot_commands/completion.py                \
+   coot_commands/selection_completion.py      \
+   coot_commands/template.py                  \
+   coot_commands/synonyms.py                  \
+   coot_commands/residues.py                  \
    coot_commands/ansi.py                      \
    coot_commands/types.py                     \
    coot_commands/gui.py                       \

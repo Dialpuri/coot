@@ -322,7 +322,9 @@ namespace {
    struct operand_t {
       mask_t mask;
       kind_t kind;
-      explicit operand_t(const mask_t &m, kind_t k = kind_t::NONE) : mask(m), kind(k) {}
+      bool qualified;
+      mask_t qualifier;
+      explicit operand_t(const mask_t &m, kind_t k = kind_t::NONE) : mask(m), kind(k), qualified(false) {}
    };
 
    class evaluator_t {
@@ -344,10 +346,14 @@ namespace {
 
       [[noreturn]] void fail(const std::string &message) const { throw selection_error{message, position()}; }
 
+      bool allowed(const std::string &word) const {
+         return context.use_synonyms || !coot::selection::synonyms().count(word);
+      }
+
       bool accept(std::initializer_list<const char *> words) {
          std::string next = peek();
          for (const char *w : words)
-            if (!at_end() && next == w) {
+            if (!at_end() && next == w && allowed(next)) {
                pos++;
                return true;
             }
@@ -356,10 +362,13 @@ namespace {
 
       bool accept_phrase(std::initializer_list<const char *> words) {
          std::size_t i = 0;
+         std::string phrase;
          for (const char *w : words) {
             if (pos + i >= tokens.size() || peek(i) != w) return false;
+            phrase += (i ? " " : "") + std::string(w);
             i++;
          }
+         if (!allowed(phrase)) return false;
          pos += i;
          return true;
       }
@@ -935,6 +944,8 @@ namespace {
          grain_t grain = grain_t::ATOM;
          operand_t x = parse_primary(grain);
          bool related = false;
+         bool only_qualifiers = true;
+         mask_t qualifier = filled(true);
          while (true) {
             if (accept_phrase({"close", "to"}) || accept_phrase({"next", "to"}) || accept({"near"}) ||
                 (peek() == "around" && !looks_like_number(peek(1)) && accept({"around"}))) {
@@ -948,7 +959,13 @@ namespace {
                and_with(x.mask, near(parse_unary(false).mask, d));
             } else if (accept({"containing", "contain", "contains", "with"})) {
                and_with(x.mask, parse_unary(false).mask);
-            } else if (accept({"of"}) || (qualifiers && accept({"in", "from"}))) {
+            } else if (qualifiers && accept({"in", "from"})) {
+               mask_t q = parse_unary().mask;
+               and_with(x.mask, q);
+               and_with(qualifier, q);
+               related = true;
+               continue;
+            } else if (accept({"of"})) {
                and_with(x.mask, parse_unary().mask);
             } else if (accept_phrase({"on", "screen"}) || accept({"visible"})) {
                and_with(x.mask, residue_property("on screen"));
@@ -963,10 +980,16 @@ namespace {
                break;
             }
             related = true;
+            only_qualifiers = false;
          }
          if (grain == grain_t::RESIDUE) x.mask = by_container(x.mask, false);
          if (grain == grain_t::CHAIN) x.mask = by_container(x.mask, true);
-         if (related) x.kind = kind_t::NONE;
+         if (related && only_qualifiers) {
+            x.qualified = true;
+            x.qualifier = qualifier;
+         } else if (related) {
+            x.kind = kind_t::NONE;
+         }
          return x;
       }
 
@@ -999,6 +1022,7 @@ namespace {
             (excluding ? excluded : kept).push_back(parse_unary());
          }
          if (kept.size() == 1 && excluded.empty()) return kept.front();
+         const operand_t &last = excluding ? excluded.back() : kept.back();
 
          std::map<kind_t, mask_t> same_kind;
          mask_t m = filled(true);
@@ -1015,10 +1039,12 @@ namespace {
          }
          for (const auto &item : same_kind)
             and_with(m, item.second);
+         if (last.qualified && !excluding) and_with(m, last.qualifier);
          if (!excluded.empty()) {
             mask_t ex = filled(false);
             for (const auto &o : excluded)
                or_with(ex, o.mask);
+            if (last.qualified && excluded.size() > 1) and_with(ex, last.qualifier);
             subtract(m, ex);
          }
          bool single_kind = excluded.empty() && same_kind.size() == 1 &&
@@ -1064,13 +1090,25 @@ coot::selection::result_t::n_selected_atoms() const {
 coot::selection::result_t
 coot::selection::select(const std::string &expression, const context_t &context) {
 
-   static const std::regex spaced_residue("^\\s*([A-Za-z0-9]) (-?\\d+(?:--?\\d+)?)\\s*$");
+   static const std::regex spaced_residue("^\\s*([A-Za-z]) (-?\\d+)(?:(--?\\d+)| to (-?\\d+))?\\s*$");
    std::smatch m;
    std::string text = expression;
    if (std::regex_match(expression, m, spaced_residue))
-      text = m.str(1) + "/" + m.str(2);
+      text = m.str(1) + "/" + m.str(2) + m.str(3) + (m[4].matched ? "-" + m.str(4) : "");
 
+   static const std::regex bare_grain("^\\s*(?:all\\s+|the\\s+)?(residues?|atoms?|chains?)\\s*$", std::regex::icase);
    result_t result;
+   if (std::regex_match(expression, m, bare_grain)) {
+      std::string word = m.str(1);
+      for (auto &c : word) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      std::string example = word.rfind("chain", 0) == 0 ? "'chain A' or 'chains containing HEM'"
+                          : word.rfind("atom", 0) == 0 ? "'CA atoms' or 'atoms near the ligand'"
+                          : "'residues 40 to 50' or 'residues near the ligand'";
+      result.error_message = "'" + word + "' on its own would be everything - say which, e.g. " + example +
+                             ", or write 'everything'";
+      result.error_position = 0;
+      return result;
+   }
    try {
       evaluator_t evaluator(context, text);
       result.mask = evaluator.evaluate();
@@ -1081,6 +1119,25 @@ coot::selection::select(const std::string &expression, const context_t &context)
       result.error_position = e.position;
    }
    return result;
+}
+
+const std::set<std::string> &
+coot::selection::synonyms() {
+   static const std::set<std::string> words = {
+      "all", "anything", "none", "here", "active",
+      "rama outliers", "bad rotamers", "clashing", "clashing residues",
+      "poorly fitted", "poor fit", "poor density fit", "incomplete side chains", "incomplete residues",
+      "visible", "alternative conformations", "alternate conformers", "alt confs", "alt conf", "altconfs", "altconf",
+      "backbone", "nucleic", "dna", "rna", "solvent", "organic", "metal", "metals", "het",
+      "helical residues", "beta strands", "sheet", "sheets", "coil",
+      "n-terminal residues", "n-terminal residue", "c-terminal residues", "c-terminal residue",
+      "temperature factor", "b", "q", "called", "of type", "type", "types",
+      "close to", "next to", "around", "expand",
+      "over", "under", "greater than", "more than", "higher than", "less than", "lower than",
+      "without", "excluding", "but not", "plus",
+      "resi", "resid", "resn", "name", "elem", "alt", "byres", "bychain",
+      "sc.", "bb.", "sol.", "org.", "h.", "c.", "m.", "e.", "i.", "r.", "n.", "a.", "x.", "br.", "bc." };
+   return words;
 }
 
 bool
@@ -1104,7 +1161,7 @@ coot::selection::mask_to_cids(mmdb::PPAtom atoms, int n_atoms, const std::vector
       std::string chain_id;
       int resno;
       std::string ins_code;
-      std::vector<std::string> atom_names;
+      std::map<std::string, std::vector<std::string> > names_by_alt;
       bool all_selected;
    };
 
@@ -1120,9 +1177,7 @@ coot::selection::mask_to_cids(mmdb::PPAtom atoms, int n_atoms, const std::vector
       }
       residue_entry_t &entry = entries.back();
       if (i < static_cast<int>(mask.size()) && mask[i]) {
-         std::string name = trimmed(at->name);
-         std::string alt = at->altLoc;
-         entry.atom_names.push_back(alt.empty() ? name : name + ":" + alt);
+         entry.names_by_alt[at->altLoc].push_back(trimmed(at->name));
       } else {
          entry.all_selected = false;
       }
@@ -1132,25 +1187,37 @@ coot::selection::mask_to_cids(mmdb::PPAtom atoms, int n_atoms, const std::vector
       return "//" + e.chain_id + "/" + std::to_string(e.resno) + (e.ins_code.empty() ? "" : "." + e.ins_code);
    };
 
-   auto atom_list = [] (const residue_entry_t &e) {
-      std::string names;
-      for (const auto &name : e.atom_names)
-         names += (names.empty() ? "" : ",") + name;
-      return names;
+   auto atom_lists = [] (const residue_entry_t &e) {
+      std::vector<std::pair<std::string, std::string> > groups;
+      for (const auto &item : e.names_by_alt) {
+         std::string names;
+         for (const auto &name : item.second)
+            names += (names.empty() ? "" : ",") + name;
+         auto it = std::find_if(groups.begin(), groups.end(), [&] (const std::pair<std::string, std::string> &g) {
+            return g.first == names && ! g.second.empty() && ! item.first.empty(); });
+         if (it == groups.end())
+            groups.push_back(std::make_pair(names, item.first));
+         else
+            it->second += "," + item.first;
+      }
+      std::vector<std::string> lists;
+      for (const auto &g : groups)
+         lists.push_back(g.second.empty() ? g.first : g.first + ":" + g.second);
+      return lists;
    };
    auto rangeable = [] (const residue_entry_t &r) {
-      return !r.atom_names.empty() && r.ins_code.empty() && r.resno >= 0;
+      return !r.names_by_alt.empty() && r.ins_code.empty() && r.resno >= 0;
    };
    auto continues_run = [&] (const residue_entry_t &previous, const residue_entry_t &next) {
       return rangeable(next) && next.chain_id == previous.chain_id && next.resno > previous.resno &&
-         next.all_selected == previous.all_selected && (next.all_selected || next.atom_names == previous.atom_names);
+         next.all_selected == previous.all_selected && (next.all_selected || next.names_by_alt == previous.names_by_alt);
    };
 
    std::vector<std::string> cids;
    std::size_t i = 0;
    while (i < entries.size()) {
       const residue_entry_t &e = entries[i];
-      if (e.atom_names.empty()) {
+      if (e.names_by_alt.empty()) {
          i++;
          continue;
       }
@@ -1160,7 +1227,11 @@ coot::selection::mask_to_cids(mmdb::PPAtom atoms, int n_atoms, const std::vector
             j++;
       std::string id = j > i ? "//" + e.chain_id + "/" + std::to_string(e.resno) + "-" + std::to_string(entries[j].resno)
                              : residue_id(e);
-      cids.push_back(e.all_selected ? id : id + "/" + atom_list(e));
+      if (e.all_selected)
+         cids.push_back(id);
+      else
+         for (const auto &list : atom_lists(e))
+            cids.push_back(id + "/" + list);
       i = j + 1;
    }
    return cids;

@@ -64,23 +64,23 @@ def test_tool_names_are_unique():
 
 
 def test_required_and_optional_params_from_signature():
-    # go_to_residue(res, model=None): res required, model not.
-    tool = _tool_named("go_to_residue")
+    # fit_ligand(comp, model=None, map=None, here=None): comp required, the rest not.
+    tool = _tool_named("fit_ligand")
     assert tool is not None
     params = tool["function"]["parameters"]
-    assert set(params["properties"]) == {"res", "model"}
-    assert set(params["required"]) == {"res"}
+    assert set(params["properties"]) == {"comp", "model", "map", "here"}
+    assert set(params["required"]) == {"comp"}
 
 
 def test_arg_type_enriches_description_and_omit_hint():
-    tool = _tool_named("go_to_residue")
+    tool = _tool_named("fit_ligand")
     model_desc = tool["function"]["parameters"]["properties"]["model"]["description"]
     assert "Model" in model_desc
     assert "active" in model_desc  # optional -> omit hint appended
 
 
 def test_examples_included_in_description():
-    tool = _tool_named("go_to_residue")
+    tool = _tool_named("fit_ligand")
     assert "Example phrasings" in tool["function"]["description"]
 
 
@@ -117,9 +117,9 @@ def test_execute_tool_reports_command_error():
 
 
 def test_command_tools_subset_by_name():
-    tools = command_tools(names=["go_to_residue", "no_such_command"])
+    tools = command_tools(names=["zoom_selection", "no_such_command"])
     names = [t["function"]["name"] for t in tools]
-    assert names == ["go_to_residue"]  # unknown names are dropped
+    assert names == ["zoom_selection"]  # unknown names are dropped
 
 
 def test_command_to_tool_matches_registry_entry():
